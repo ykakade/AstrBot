@@ -402,7 +402,7 @@ ID 白名单。填写后，将只处理所填写的 ID 发来的消息事件。�
 
 > 此配置项仅在 `data/cmd_config.json` 中生效，AstrBot 不会读取 `data/config/` 目录下的配置文件中的此项。
 
-已配置的模型提供商连接源列表（保存 API Base URL、API Key、提供商类型等连接信息）。聊天类连接源支持高级选项 `streaming_request`（布尔值，默认 `true`），用于控制 AstrBot 向上游模型发起请求时是否使用流式接口，与回复给平台的 `streaming_response` 相互独立；对于不支持流式或 SSE 工具调用异常的中转，可将该项设为 `false` 回退到非流式请求。对于启用了 `gm_resp_image_modal` 的 Gemini 连接源，上游请求会自动使用非流式模式。
+已配置的模型提供商连接源列表（保存 API Base URL、API Key、提供商类型等连接信息）。聊天类连接源支持高级选项 `streaming_request`（布尔值，默认 `true`），用于控制 AstrBot 向上游模型发起请求时是否使用流式接口，与回复给平台的 `streaming_response` 相互独立；对于不支持流式或 SSE 工具调用异常的中转，可将该项设为 `false` 回退到非流式请求。对于启用了 `gm_resp_image_modal` 的 Gemini 连接源，上游请求会自动使用非流式模式。除原生 Gemini 外，聊天类连接源还支持 `ssl_trust_store`：`auto`（默认）沿用 AstrBot 默认方式，即系统证书库加 certifi；`certifi` 使用 httpx 标准校验，只信任 certifi 证书包（如设置了环境变量 `SSL_CERT_FILE` 或 `SSL_CERT_DIR`，则使用其中的证书），适用于其他客户端正常、但 AstrBot 连接超时的中转站。两种取值都会校验证书。未设置代理的 Anthropic 格式连接源始终使用 httpx 标准校验。
 
 ### `provider`
 

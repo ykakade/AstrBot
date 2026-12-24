@@ -182,6 +182,9 @@ class ProviderAnthropic(Provider):
             "Anthropic",
             proxy,
             headers=self.custom_headers,
+            verify=True
+            if provider_config.get("ssl_trust_store") == "certifi"
+            else None,
             httpx_module=httpx_module,
         )
 

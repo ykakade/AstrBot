@@ -11,7 +11,10 @@ from tenacity import (
 
 from astrbot import logger
 from astrbot.core.utils.config_number import coerce_int_config
-from astrbot.core.utils.network_utils import is_connection_error
+from astrbot.core.utils.network_utils import (
+    describe_transport_cause,
+    is_connection_error,
+)
 
 REQUEST_RETRY_ATTEMPTS = 5  # default value
 REQUEST_RETRY_WAIT_MIN_S = 0.2
@@ -63,7 +66,11 @@ def _log_retry(
     log_error_details: bool = True,
 ) -> None:
     error = retry_state.outcome.exception() if retry_state.outcome else None
-    detail = f": {error}" if log_error_details else ""
+    detail = (
+        f": {error}{describe_transport_cause(error)}"
+        if error is not None and log_error_details
+        else ""
+    )
     logger.warning(
         f"[{provider_label}] Request failed with retryable error; "
         f"retrying ({retry_state.attempt_number + 1}/{max_attempts}): "

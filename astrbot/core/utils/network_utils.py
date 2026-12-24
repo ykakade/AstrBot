@@ -12,6 +12,20 @@ from astrbot.core.utils.error_redaction import safe_error
 from astrbot.utils.http_ssl_common import build_ssl_context_with_certifi
 
 _SYSTEM_SSL_CTX = build_ssl_context_with_certifi()
+# Transport errors may echo a proxy URL without its original credentials.
+_URL_PATTERN = re.compile(r"\b[a-zA-Z][a-zA-Z0-9+.-]*://\S+")
+
+
+def _find_transport_error(exc: BaseException) -> BaseException | None:
+    """Return the first network error in the cause chain, including ``exc``."""
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        if isinstance(current, (httpx.RequestError, OSError)):
+            return current
+        seen.add(id(current))
+        current = current.__cause__
+    return None
 
 
 def is_connection_error(exc: BaseException) -> bool:
@@ -26,14 +40,28 @@ def is_connection_error(exc: BaseException) -> bool:
     Returns:
         True if the exception is a connection/network error
     """
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        if isinstance(current, (httpx.RequestError, OSError)):
-            return True
-        seen.add(id(current))
-        current = current.__cause__
-    return False
+    return _find_transport_error(exc) is not None
+
+
+def describe_transport_cause(exc: BaseException) -> str:
+    """Describe the network error that an SDK exception wraps.
+
+    SDKs report DNS, TLS, and timeout failures with one generic message, such as
+    "Connection error.". The wrapped error tells them apart.
+
+    Args:
+        exc: The exception raised by the provider SDK.
+
+    Returns:
+        A redacted suffix such as " (cause: ReadTimeout)", or an empty string if
+        ``exc`` wraps no network error or is the network error itself.
+    """
+    cause = _find_transport_error(exc)
+    if cause is None or cause is exc:
+        return ""
+    detail = _URL_PATTERN.sub("[REDACTED]", safe_error("", cause)).strip()
+    name = type(cause).__name__
+    return f" (cause: {name}: {detail})" if detail else f" (cause: {name})"
 
 
 def log_connection_failure(
@@ -60,13 +88,10 @@ def log_connection_failure(
         if variables:
             context = f" [Proxy environment variables set: {', '.join(variables)}]"
 
-    # Transport errors may echo a proxy URL without its original credentials.
-    detail = re.sub(
-        r"\b[a-zA-Z][a-zA-Z0-9+.-]*://\S+", "[REDACTED]", safe_error("", error)
-    )
+    detail = _URL_PATTERN.sub("[REDACTED]", safe_error("", error))
     logger.error(
         f"[{provider_label}] Network connection failed ({type(error).__name__}): "
-        f"{detail}{context}"
+        f"{detail}{describe_transport_cause(error)}{context}"
     )
 
 
@@ -91,13 +116,14 @@ def create_proxy_client(
         proxy: The proxy address (e.g., "http://127.0.0.1:7890"), or None/empty
         headers: Optional custom headers to include in every request
         verify: Optional override for TLS verification. Defaults to the hybrid
-                SSL context (system store + certifi) when not provided.
+                SSL context (system store + certifi) when not provided. Pass
+                True for httpx's own verified context (certifi only).
         httpx_module: Optional httpx module to construct AsyncClient from. This is
             useful when a provider SDK performs isinstance checks against its own
             httpx import.
 
     Returns:
-        An httpx.AsyncClient created with the hybrid SSL context (system store + certifi); the proxy is applied only if one is provided.
+        An httpx.AsyncClient created with the resolved TLS verification setting; the proxy is applied only if one is provided.
     """
     resolved_verify = _SYSTEM_SSL_CTX if verify is None else verify
     if proxy:

@@ -156,6 +156,7 @@ def test_create_http_client_uses_anthropic_httpx_module(monkeypatch):
         captured["provider_label"] = provider_label
         captured["proxy"] = proxy
         captured["headers"] = headers
+        captured["verify"] = verify
         captured["httpx_module"] = httpx_module
         return object()
 
@@ -167,7 +168,9 @@ def test_create_http_client_uses_anthropic_httpx_module(monkeypatch):
         anthropic_source.ProviderAnthropic
     )
     provider.custom_headers = {"X-Trace-Id": "trace-1"}
-    provider._create_http_client({"proxy": "http://127.0.0.1:7890"})
+    provider._create_http_client(
+        {"proxy": "http://127.0.0.1:7890", "ssl_trust_store": "certifi"}
+    )
 
     from anthropic import _base_client as anthropic_base_client
 
@@ -183,6 +186,8 @@ def test_create_http_client_uses_anthropic_httpx_module(monkeypatch):
     assert captured["provider_label"] == "Anthropic"
     assert captured["proxy"] == "http://127.0.0.1:7890"
     assert captured["headers"] == {"X-Trace-Id": "trace-1"}
+    # True selects httpx's verified certifi context; False would disable checks.
+    assert captured["verify"] is True
     assert captured["httpx_module"] is expected_httpx_module
 
 

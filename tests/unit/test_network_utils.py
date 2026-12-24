@@ -17,6 +17,23 @@ def test_connection_error_stops_at_repeated_cause() -> None:
     assert network_utils.is_connection_error(wrapper)
 
 
+def test_transport_cause_names_wrapped_error_without_urls() -> None:
+    wrapper = RuntimeError("Connection error.")
+    assert network_utils.describe_transport_cause(wrapper) == ""
+
+    # httpx timeouts often have no message, so the type name must be enough.
+    wrapper.__cause__ = network_utils.httpx.ReadTimeout("")
+    assert network_utils.describe_transport_cause(wrapper) == " (cause: ReadTimeout)"
+
+    wrapper.__cause__ = network_utils.httpx.ProxyError(
+        "cannot reach http://alice:secret@proxy.example:8080"
+    )
+    described = network_utils.describe_transport_cause(wrapper)
+    assert described == " (cause: ProxyError: cannot reach [REDACTED])"
+    # An unwrapped network error is already visible to the caller.
+    assert network_utils.describe_transport_cause(wrapper.__cause__) == ""
+
+
 def test_connection_failure_reports_proxy_settings_without_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

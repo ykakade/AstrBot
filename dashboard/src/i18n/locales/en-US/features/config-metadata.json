@@ -2013,6 +2013,14 @@
         "description": "Proxy address",
         "hint": "HTTP/HTTPS proxy URL, e.g. http://127.0.0.1:7890. Applies only to this provider's API requests and does not affect Docker internal networking."
       },
+      "ssl_trust_store": {
+        "description": "TLS trust store",
+        "labels": [
+          "Auto",
+          "certifi only"
+        ],
+        "hint": "Auto: use AstrBot's default trust store. certifi only: trust only the CA certificates bundled with certifi, for relays that time out in AstrBot but work in other clients. Both options verify certificates. Keep Auto if you use a self-signed or company CA."
+      },
       "streaming_request": {
         "description": "Streaming request",
         "hint": "When enabled, always call the provider through the streaming API and let AstrBot deliver or aggregate the output according to output settings. Disable it to use non-streaming requests for relays that reject streaming or return broken SSE tool calls."

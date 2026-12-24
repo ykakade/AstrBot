@@ -2982,6 +2982,13 @@ CONFIG_METADATA_2 = {
                         "type": "int",
                         "hint": "超时时间，单位为秒。",
                     },
+                    "ssl_trust_store": {
+                        "description": "TLS 证书信任库",
+                        "type": "string",
+                        "options": ["auto", "certifi"],
+                        "labels": ["自动", "仅 certifi"],
+                        "hint": "自动：使用 AstrBot 默认的信任库；仅 certifi：只信任 certifi 内置的 CA 证书，适用于其他客户端正常、但 AstrBot 连接超时的中转站。两种方式都会校验证书。使用自签名或企业内部 CA 时请保持自动。",
+                    },
                     "streaming_request": {
                         "description": "流式请求",
                         "type": "bool",

@@ -526,7 +526,14 @@ class ProviderOpenAIOfficial(Provider):
             httpx_module = getattr(openai_base_client, "httpx", httpx)
         except ImportError:
             pass
-        return create_proxy_client("OpenAI", proxy, httpx_module=httpx_module)
+        return create_proxy_client(
+            "OpenAI",
+            proxy,
+            verify=True
+            if provider_config.get("ssl_trust_store") == "certifi"
+            else None,
+            httpx_module=httpx_module,
+        )
 
     def __init__(self, provider_config, provider_settings) -> None:
         super().__init__(provider_config, provider_settings)

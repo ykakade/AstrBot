@@ -457,6 +457,11 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
       source.streaming_request = true
     }
 
+    // The native Gemini adapter builds its own HTTP client and ignores this setting.
+    if (source.type !== 'googlegenai_chat_completion') {
+      source.ssl_trust_store ??= 'auto'
+    }
+
     return source
   }
 

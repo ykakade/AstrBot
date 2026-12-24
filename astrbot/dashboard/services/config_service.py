@@ -31,6 +31,7 @@ from astrbot.core.platform.register import platform_cls_map, platform_registry
 from astrbot.core.provider.register import provider_registry
 from astrbot.core.star.star import star_registry
 from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
+from astrbot.core.utils.network_utils import describe_transport_cause
 from astrbot.core.utils.totp import (
     is_totp_enabled,
     revoke_user_trusted_devices,
@@ -2168,7 +2169,9 @@ class ProviderConfigService:
             await target.test()
             result["status"] = "available"
         except Exception as exc:
-            result["error"] = str(exc) or type(exc).__name__
+            result["error"] = (
+                str(exc) or type(exc).__name__
+            ) + describe_transport_cause(exc)
         return result
 
     async def test_provider_from_dashboard_args(self, args) -> dict:
