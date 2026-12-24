@@ -16,6 +16,66 @@ async def test_fixed_size_chunker_stops_after_covering_the_input() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("heading", ["# Weapons\n\n", ""])
+async def test_markdown_chunker_splits_tables_between_rows(heading: str) -> None:
+    header = "| Name | Type | Material |\n| --- | :-: | --- |\n"
+    rows = [f"| Weapon {i} | Sword | Material number {i} |" for i in range(12)]
+    text = f"{heading}Intro.\n\n{header}" + "\n".join(rows) + "\n\nClosing note."
+
+    chunks = await MarkdownChunker(chunk_size=150, chunk_overlap=20).chunk(text)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 150 for chunk in chunks)
+    assert all(header in chunk for chunk in chunks if "Weapon " in chunk)
+    # Every row appears once and whole; overlap must not leave row fragments.
+    lines = [line for chunk in chunks for line in chunk.split("\n")]
+    assert [line for line in lines if "Weapon " in line] == rows
+    assert "Intro." in chunks[0]
+    assert "Closing note." in chunks[-1]
+
+
+@pytest.mark.asyncio
+async def test_markdown_chunker_keeps_row_label_when_a_cell_is_too_long() -> None:
+    words = [f"word{i}" for i in range(60)]
+    padding = "-" * len(" ".join(words))
+    text = (
+        f"# T\n\n| Name | Description |\n| --- | {padding} |\n"
+        f"| a \\| b | {' '.join(words)} |\n"
+    )
+
+    chunks = await MarkdownChunker(chunk_size=120, chunk_overlap=20).chunk(text)
+
+    parts = [chunk for chunk in chunks if "word" in chunk]
+    assert len(parts) > 1
+    assert all(len(chunk) <= 120 for chunk in chunks)
+    prefix = "| Name | Description |\n| --- | --- |\n| a \\| b | "
+    assert all(prefix in part and part.endswith(" |") for part in parts)
+    found = [word for part in parts for word in part.split() if "word" in word]
+    assert found == words
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "block",
+    [
+        # A table inside a fence is code.
+        "```\n| a | b |\n| --- | --- |\n" + "| 1 | 2 |\n" * 20 + "```",
+        # Repeating a header this wide would leave no room for the rows.
+        f"| {'h' * 70} | b |\n| --- | --- |\n" + "| 1 | 2 |\n" * 20,
+        # There are no rows to put under the header.
+        f"{'intro ' * 15}\n| {'h' * 40} | b |\n| --- | --- |\n",
+    ],
+    ids=["fenced", "wide-header", "header-only"],
+)
+async def test_markdown_chunker_does_not_repeat_unsuitable_headers(block: str) -> None:
+    chunks = await MarkdownChunker(chunk_size=100, chunk_overlap=0).chunk(block)
+
+    assert len(chunks) > 1
+    assert all(len(chunk) <= 100 for chunk in chunks)
+    assert "".join("".join(chunks).split()) == "".join(block.split())
+
+
+@pytest.mark.asyncio
 async def test_markdown_chunker_heading_merge_depth_and_overlap():
     # Nested heading-only sections do not duplicate ancestors (#11798)
     assert await MarkdownChunker(chunk_size=1024).chunk(

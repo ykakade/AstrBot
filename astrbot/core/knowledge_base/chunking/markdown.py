@@ -10,6 +10,28 @@ from dataclasses import dataclass
 from .base import BaseChunker
 from .recursive import RecursiveCharacterChunker
 
+# A GFM delimiter row such as "| --- | :-: |". It must contain a pipe, so thematic
+# breaks and setext underlines do not match.
+_TABLE_DELIMITER_ROW = re.compile(
+    r"^ {0,3}(?=[^\n]*\|)\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$"
+)
+# Narrower pieces of a split cell are not useful for retrieval.
+_MIN_CELL_WIDTH = 10
+
+
+def _split_cells(row: str) -> list[str]:
+    """Split a table row into stripped cells, honoring escaped pipes."""
+    cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", row.strip())]
+    if len(cells) > 1 and not cells[0]:
+        cells = cells[1:]
+    if len(cells) > 1 and not cells[-1]:
+        cells = cells[:-1]
+    return cells
+
+
+def _render_row(cells: list[str]) -> str:
+    return f"| {' | '.join(cells)} |\n"
+
 
 @dataclass
 class _Section:
@@ -90,9 +112,7 @@ class MarkdownChunker(BaseChunker):
 
         if not sections:
             # 没有识别到标题结构，回退到递归分割
-            return await self._fallback_chunker.chunk(
-                text, chunk_size=chunk_size, chunk_overlap=chunk_overlap
-            )
+            return await self._split_text(text, chunk_size, chunk_overlap)
 
         # 将 sections 转换为 raw chunks
         raw_chunks = await self._sections_to_chunks(sections, chunk_size, chunk_overlap)
@@ -144,15 +164,149 @@ class MarkdownChunker(BaseChunker):
                 else chunk_overlap
             )
 
-            sub_chunks = await self._fallback_chunker.chunk(
-                section_text,
-                chunk_size=effective_chunk_size,
-                chunk_overlap=effective_overlap,
+            sub_chunks = await self._split_text(
+                section_text, effective_chunk_size, effective_overlap
             )
             for i, sub_chunk in enumerate(sub_chunks):
                 raw_chunks.append((sub_chunk, True, heading_path, i > 0))
 
         return raw_chunks
+
+    async def _split_text(
+        self, text: str, chunk_size: int, chunk_overlap: int
+    ) -> list[str]:
+        """Split oversized text, keeping table rows whole and under their header.
+
+        Text outside tables goes through the recursive chunker. Overlap is not
+        applied between table rows, because the repeated header gives the context.
+        """
+        blocks = self._split_table_blocks(text) if len(text) > chunk_size else []
+        if not any(is_table for _, is_table in blocks):
+            return await self._fallback_chunker.chunk(
+                text, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+            )
+
+        chunks: list[str] = []
+        buffer = ""
+        for block, is_table in blocks:
+            if len(buffer) + len(block) <= chunk_size:
+                buffer += block
+                continue
+
+            header = ""
+            rows: list[list[str]] = []
+            if is_table:
+                rows = [_split_cells(line) for line in block.rstrip("\n").split("\n")]
+                # Aligned tables pad the delimiter row to the widest cell.
+                delimiters = [re.sub("-{3,}", "---", cell) for cell in rows[1]]
+                header = _render_row(rows[0]) + _render_row(delimiters)
+            row_budget = chunk_size - len(header)
+
+            # Treat the block as prose if the header would fill most of each chunk.
+            if not is_table or row_budget < chunk_size // 4:
+                if buffer.strip():
+                    chunks.append(buffer.strip())
+                *full, buffer = await self._fallback_chunker.chunk(
+                    block, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+                )
+                chunks.extend(full)
+                continue
+
+            pending_header = header
+            for cells in rows[2:]:
+                for line in await self._fit_row(cells, row_budget):
+                    if len(buffer) + len(pending_header) + len(line) > chunk_size:
+                        if buffer.strip():
+                            chunks.append(buffer.strip())
+                        buffer = ""
+                        pending_header = header
+                    buffer += pending_header + line
+                    pending_header = ""
+
+        if buffer.strip():
+            chunks.append(buffer.strip())
+        return chunks
+
+    async def _fit_row(self, cells: list[str], budget: int) -> list[str]:
+        """Render a table row as one or more rows of at most ``budget`` characters.
+
+        Only the widest cells are split. The other cells are repeated, so each
+        part of a long cell keeps its row label.
+        """
+        line = _render_row(cells)
+        if len(line) <= budget:
+            return [line]
+
+        # Find the largest cell width that makes the row fit.
+        room = budget - len(_render_row([""] * len(cells)))
+        width = 0
+        for index, length in enumerate(sorted(map(len, cells))):
+            width = room // (len(cells) - index)
+            if length > width:
+                break
+            room -= length
+
+        if width < _MIN_CELL_WIDTH:
+            parts = await self._fallback_chunker.chunk(
+                line.strip(), chunk_size=max(1, budget - 1), chunk_overlap=0
+            )
+            return [part.strip() + "\n" for part in parts]
+
+        columns = [
+            [cell]
+            if len(cell) <= width
+            else await self._fallback_chunker.chunk(
+                cell, chunk_size=width, chunk_overlap=0
+            )
+            for cell in cells
+        ]
+        return [
+            _render_row(
+                [
+                    column[0]
+                    if len(column) == 1
+                    else column[index].strip()
+                    if index < len(column)
+                    else ""
+                    for column in columns
+                ]
+            )
+            for index in range(max(map(len, columns)))
+        ]
+
+    def _split_table_blocks(self, text: str) -> list[tuple[str, bool]]:
+        """Split text into consecutive ``(block, is_table)`` parts.
+
+        Tables without data rows or inside fenced code blocks count as prose.
+        """
+        fenced_ranges = self._find_fenced_code_ranges(text)
+        lines = re.findall(r"[^\n]*\n|[^\n]+", text)
+        blocks: list[tuple[str, bool]] = []
+        prose_start = 0
+        offset = 0
+        index = 0
+        while index < len(lines):
+            end = index + 1
+            if (
+                end + 1 < len(lines)
+                and "|" in lines[index]
+                and "|" in lines[end + 1]
+                and _TABLE_DELIMITER_ROW.match(lines[end].rstrip())
+                and len(_split_cells(lines[index])) == len(_split_cells(lines[end]))
+                and not any(start <= offset < stop for start, stop in fenced_ranges)
+            ):
+                end += 1
+                while end < len(lines) and "|" in lines[end]:
+                    end += 1
+                if prose_start < index:
+                    blocks.append(("".join(lines[prose_start:index]), False))
+                blocks.append(("".join(lines[index:end]), True))
+                prose_start = end
+            offset += sum(map(len, lines[index:end]))
+            index = end
+        if prose_start < len(lines):
+            blocks.append(("".join(lines[prose_start:]), False))
+        return blocks
 
     def _build_context_prefix(self, heading_path: list[str]) -> str:
         """构建标题路径前缀"""
