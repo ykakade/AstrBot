@@ -1,5 +1,4 @@
 import asyncio
-import copy
 import json
 from dataclasses import replace
 from unittest.mock import AsyncMock
@@ -7,11 +6,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from astrbot.core.agent.input import FileInput, ImageInput, PlainInput
-from astrbot.core.agent.run_context import ContextWrapper
-from astrbot.core.agent.runtime import AgentPermissions, AgentRole
+from astrbot.core.agent.runtime import AgentRole
 from astrbot.core.agent.tool import FunctionTool, ToolSet
-from astrbot.core.astr_agent_runtime.context import AstrAgentContext
-from astrbot.core.astr_agent_runtime.main_agent import subagent
 from astrbot.core.astr_agent_runtime.subagents.store import AgentState
 from astrbot.core.astr_agent_runtime.tools.subagent import (
     CancelAgentTool,
@@ -128,10 +124,8 @@ async def test_agent_scope_prevents_cross_conversation_access(environment, chang
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
-async def test_group_members_share_agents_but_keep_each_inputs_caller(environment):
+async def test_admins_can_follow_up_but_each_input_keeps_its_caller(environment):
     env = environment
-    env.event.role = "admin"
-    env.root.permissions = AgentPermissions(AgentRole.ADMIN)
     env.root.plugin_tools = ToolSet(
         [FunctionTool(name="plugin_tool", description="Plugin", parameters={})]
     )
@@ -142,25 +136,8 @@ async def test_group_members_share_agents_but_keep_each_inputs_caller(environmen
     )
     await asyncio.wait_for(env.memory.started.get(), 1)
     wrappers = []
-    for sender, role in [("bob", AgentRole.MEMBER), ("carol", AgentRole.ADMIN)]:
-        event = copy.copy(env.event)
-        event.message_obj = copy.deepcopy(env.event.message_obj)
-        event.message_obj.sender.user_id = sender
-        event.role = role.value
-        wrapper = ContextWrapper(
-            context=AstrAgentContext(
-                context=env.context,
-                event=event,
-                permissions=AgentPermissions(role),
-                plugin_tools=env.root.plugin_tools,
-                plugin_skills=env.root.plugin_skills,
-                agent_session=env.root.agent_session,
-                _runtime=env.native,
-            )
-        )
-        await subagent.begin_main_agent(
-            wrapper, conversation_id=env.conversation.cid, tools=ToolSet()
-        )
+    for sender in ("bob", "carol"):
+        wrapper = await env.speak(sender, "admin")
         assert wrapper.context.subagent_scope == env.scope
         listing = json.loads(await ListAgentsTool().call(wrapper))["agents"]
         assert [item["agent_id"] for item in listing] == [agent["agent_id"]]
@@ -177,8 +154,8 @@ async def test_group_members_share_agents_but_keep_each_inputs_caller(environmen
         (input.event.get_sender_id(), input.permissions.role)
         for input in env.memory.inputs
     ] == [
-        ("alice", AgentRole.ADMIN),
-        ("bob", AgentRole.MEMBER),
+        ("alice", AgentRole.MEMBER),
+        ("bob", AgentRole.ADMIN),
         ("carol", AgentRole.ADMIN),
     ]
     assert all(
@@ -188,8 +165,55 @@ async def test_group_members_share_agents_but_keep_each_inputs_caller(environmen
     assert (await env.service.result(wrappers[0].context, agent["agent_id"]))[
         "result"
     ] == "carol"
+    # The session now holds administrator work, so its first owner loses access.
+    with pytest.raises(ValueError, match="Unknown subagent"):
+        await env.service.result(env.root, agent["agent_id"])
     await CancelAgentTool().call(wrappers[0], agent["agent_id"])
     assert not env.service._task_callers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
+@pytest.mark.parametrize("owner_role", ["member", "admin"])
+async def test_group_member_cannot_control_another_senders_agent(
+    environment, owner_role
+):
+    env = environment
+    env.memory.release = asyncio.Event()
+    owner = (await env.speak("owner", owner_role)).context
+    agent_id = (
+        await env.service.spawn(
+            owner, [{"type": "plain", "text": "Private"}], runtime="memory"
+        )
+    )["agent_id"]
+    await asyncio.wait_for(env.memory.started.get(), 1)
+    other = (await env.speak("bob")).context
+    assert env.service.list(other) == []
+    message = [{"type": "plain", "text": "Steal"}]
+    for attempt in (
+        lambda: env.service.result(other, agent_id),
+        lambda: env.service.wait(other, [agent_id], 0, "all"),
+        lambda: env.service.send(other, agent_id, message),
+        lambda: env.service.cancel(other, agent_id),
+    ):
+        with pytest.raises(ValueError, match="Unknown subagent"):
+            await attempt()
+    assert [item["agent_id"] for item in env.service.list(owner)] == [agent_id]
+    record = env.store.get(agent_id, env.scope)
+    assert record.current.state == AgentState.RUNNING
+    assert len(record.turns) == 1
+
+
+@pytest.mark.asyncio
+async def test_private_chat_turns_share_agents_across_event_senders(environment):
+    env = environment
+    agent = await env.service.spawn(
+        env.root, [{"type": "plain", "text": "Task"}], runtime="memory"
+    )
+    # Programmatic turns in a private chat can carry a synthetic sender.
+    wakeup = (await env.speak("System")).context
+    result = await env.service.wait(wakeup, [agent["agent_id"]], 2000, "all")
+    assert result["agents"][0]["result"] == "Task"
 
 
 @pytest.mark.asyncio

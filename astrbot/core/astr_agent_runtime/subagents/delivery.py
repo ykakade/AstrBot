@@ -11,7 +11,6 @@ from astrbot import logger
 from astrbot.core.agent.input import PlainInput
 from astrbot.core.agent.runtime import (
     AgentInput,
-    AgentPermissions,
     AgentRuntime,
     AgentSessionRef,
 )
@@ -19,22 +18,22 @@ from astrbot.core.platform.agent_wakeup_event import AgentWakeupEvent
 from astrbot.core.platform.message_session import MessageSession
 from astrbot.core.utils.active_event_registry import active_event_registry
 
-from .store import AgentScope, DeliveryStage
+from .store import AgentRequester, AgentScope, DeliveryStage
 
 if TYPE_CHECKING:
     from astrbot.core.star.context import Context
 
     from .caller import AgentCaller
-    from .store import SubAgentStore
+    from .store import SubAgentStore, TaskRecord
 
 
 class AgentResultDelivery:
-    """Deliver completed child turns once to each direct parent session."""
+    """Deliver completed child turns once to their parent, as their own requester."""
 
     def __init__(
         self,
         store: SubAgentStore,
-        callers: dict[AgentScope, AgentCaller],
+        callers: dict[AgentRequester, AgentCaller],
         runtimes: dict[str, AgentRuntime],
     ) -> None:
         self.store = store
@@ -42,9 +41,30 @@ class AgentResultDelivery:
         self.context: Context | None = None
         self.runtimes = runtimes
         self._notifications: dict[
-            tuple[AgentScope, AgentSessionRef], asyncio.Task[None]
+            tuple[AgentRequester, AgentSessionRef], asyncio.Task[None]
         ] = {}
         self._closing = False
+
+    def register(self, caller: AgentCaller) -> None:
+        """Remember a requester's latest event without replacing other requesters.
+
+        Callers retain whole events, so entries in the same conversation are dropped
+        once their requester has no unfinished or undelivered work.
+
+        Args:
+            caller: Current main execution of one requester.
+        """
+        waiting = {
+            agent.requester(turn)
+            for agent in self.store.list(caller.scope)
+            for turn in agent.turns
+            if not turn.finished
+            or (turn.send_to_user and turn.delivery != DeliveryStage.COMMITTED)
+        }
+        for requester in list(self.callers):
+            if requester.scope == caller.scope and requester not in waiting:
+                del self.callers[requester]
+        self.callers[caller.requester] = caller
 
     async def reconcile(
         self,
@@ -90,28 +110,27 @@ class AgentResultDelivery:
         """
         if self._closing:
             return
-        caller = self.callers.get(scope)
-        if (
-            caller
-            and active_event_registry.get_background_stop_signal(caller.event).is_set()
-        ):
-            return
-        parents = {
-            agent.parent
+        targets = {
+            (agent.requester(turn), agent.parent)
             for agent in self.store.list(scope)
+            for turn in agent.turns
             # Caller-owned results stay available to wait/read without a wakeup.
-            if any(
-                turn.send_to_user
-                and turn.finished
-                and turn.delivery != DeliveryStage.COMMITTED
-                for turn in agent.turns
-            )
+            if turn.send_to_user
+            and turn.finished
+            and turn.delivery != DeliveryStage.COMMITTED
         }
-        for parent in parents:
-            key = (scope, parent)
+        for key in targets:
             if key in self._notifications:
                 continue
-            task = asyncio.create_task(self._notify(scope, parent))
+            caller = self.callers.get(key[0])
+            if (
+                caller
+                and active_event_registry.get_background_stop_signal(
+                    caller.event
+                ).is_set()
+            ):
+                continue
+            task = asyncio.create_task(self._notify(*key))
             self._notifications[key] = task
 
             def discard_cancelled(
@@ -126,13 +145,14 @@ class AgentResultDelivery:
             if caller is not None:
                 active_event_registry.register_background_task(caller.event, task)
 
-    async def _notify(self, scope: AgentScope, parent: AgentSessionRef) -> None:
+    async def _notify(self, requester: AgentRequester, parent: AgentSessionRef) -> None:
         """Offer results to their parent and queue unconsumed input on its own session.
 
         Args:
-            scope: Original caller ownership and delivery address.
+            requester: Sender and role whose results are delivered.
             parent: Stable parent runtime/session, never selected again from UMO.
         """
+        scope = requester.scope
         queued = False
         attempted: set[str] = set()
         try:
@@ -146,7 +166,7 @@ class AgentResultDelivery:
                 scope.umo, session_id=parent.session_id
             )
             while not self._closing:
-                caller = self.callers.get(scope)
+                caller = self.callers.get(requester)
                 if (
                     caller
                     and active_event_registry.get_background_stop_signal(
@@ -167,6 +187,7 @@ class AgentResultDelivery:
                     if turn.send_to_user
                     and turn.finished
                     and turn.delivery == DeliveryStage.PENDING
+                    and agent.requester(turn) == requester
                     and f"[subagent-result:{agent.agent_id}:{turn.turn_id}]"
                     not in attempted
                 ]
@@ -196,18 +217,21 @@ class AgentResultDelivery:
                     + "\n</system_reminder>"
                 )
                 if active is not None:
+                    # Steering keeps the active turn's identity. Its permissions are
+                    # compared by steer(), but the sender must match here.
                     receipt = (
                         active.steer(
                             AgentInput(
                                 event=caller.event,
-                                permissions=caller.agent_context.permissions
-                                or AgentPermissions.from_event(caller.event),
+                                permissions=caller.permissions,
                                 content=[PlainInput(text=prompt)],
                                 plugin_tools=caller.agent_context.plugin_tools,
                                 plugin_skills=caller.agent_context.plugin_skills,
                             )
                         )
                         if caller is not None
+                        and str(active.input.event.get_sender_id())
+                        == requester.sender_id
                         else None
                     )
                     if receipt is not None and await receipt:
@@ -217,7 +241,7 @@ class AgentResultDelivery:
                         continue
                     await active.result()
                     continue
-                event = self._wakeup_event(scope, parent, prompt)
+                event = self._wakeup_event(requester, parent, prompt, records[-1][1])
                 await context.get_event_queue().put(event)
                 queued = True
                 return
@@ -225,20 +249,22 @@ class AgentResultDelivery:
             logger.exception("Unable to deliver agent results to parent %s", parent)
         finally:
             if not queued:
-                self._notifications.pop((scope, parent), None)
+                self._notifications.pop((requester, parent), None)
 
     def _wakeup_event(
         self,
-        scope: AgentScope,
+        requester: AgentRequester,
         parent: AgentSessionRef,
         prompt: str,
+        turn: TaskRecord,
     ) -> AgentWakeupEvent:
         """Preserve the caller's transport and authorization for a targeted parent turn.
 
         Args:
-            scope: Original message source and caller ownership.
+            requester: Sender and role whose results are delivered.
             parent: Exact runtime conversation receiving the queued turn.
             prompt: Complete result input, including durable receipt markers.
+            turn: Latest delivered turn, supplying the caller snapshot after a restart.
 
         Returns:
             An ordinary pipeline event with an explicit parent session.
@@ -249,14 +275,13 @@ class AgentResultDelivery:
         context = self.context
         if context is None:
             raise ValueError("Agent result delivery is not initialized")
-        caller = self.callers.get(scope)
-        session = MessageSession.from_str(scope.umo)
+        caller = self.callers.get(requester)
+        session = MessageSession.from_str(requester.scope.umo)
         platform = context.get_platform_inst(session.platform_id)
         if platform is None:
             raise ValueError(
                 f"Platform adapter {session.platform_id!r} not found for agent wakeup"
             )
-        agent = self.store.list(scope)[0]
         event = AgentWakeupEvent(
             context=context,
             session=session,
@@ -266,14 +291,11 @@ class AgentResultDelivery:
             source="plugin",
             source_id="subagent",
         )
-        event.set_extra(
-            "_subagent_wakeup",
-            [scope.umo, scope.conversation_id],
-        )
-        event.message_obj.sender.user_id = agent.owner["sender_id"]
-        event.message_obj.sender.nickname = agent.owner.get("sender_name")
+        event.set_extra("_subagent_wakeup", requester)
+        event.message_obj.sender.user_id = requester.sender_id
+        event.message_obj.sender.nickname = turn.owner.get("sender_name")
         event.plugins_name = copy.copy(
-            caller.event.plugins_name if caller else agent.owner.get("plugins_name")
+            caller.event.plugins_name if caller else turn.owner.get("plugins_name")
         )
         if caller:
             event.set_extra(
@@ -286,17 +308,12 @@ class AgentResultDelivery:
             )
             event.message_obj.sender = copy.copy(caller.event.message_obj.sender)
             event.message_obj.group = copy.copy(caller.event.message_obj.group)
-        elif agent.owner.get("group_id"):
+        elif turn.owner.get("group_id"):
             from astrbot.core.platform.astrbot_message import Group
 
-            event.message_obj.group = Group(group_id=agent.owner["group_id"])
-        config = context.get_config(umo=scope.umo)
-        if (
-            caller.event.role == "admin"
-            and caller.event.get_extra("_api_key_allow_admin_role") is not False
-            if caller
-            else agent.owner.get("was_admin")
-        ) and event.get_sender_id() in [
+            event.message_obj.group = Group(group_id=turn.owner["group_id"])
+        config = context.get_config(umo=requester.scope.umo)
+        if requester.is_admin and event.get_sender_id() in [
             str(item) for item in config.get("admins_id", [])
         ]:
             event.role = "admin"
@@ -304,29 +321,31 @@ class AgentResultDelivery:
 
     async def consume_wakeup(
         self,
-        scope: AgentScope,
+        requester: AgentRequester,
         parent: AgentSessionRef,
         history: str,
     ) -> bool:
         """Release queued delivery and observe its real history commit through the turn.
 
         Args:
-            scope: Ownership encoded by the wakeup.
+            requester: Sender and role encoded by the wakeup.
             parent: Explicit session encoded by the wakeup.
             history: Committed parent history loaded for this execution.
 
         Returns:
-            Whether any result still needs this delivery input.
+            Whether any of the requester's results still need this delivery input.
         """
-        self._notifications.pop((scope, parent), None)
-        await self.reconcile(scope, parent, history)
+        self._notifications.pop((requester, parent), None)
+        await self.reconcile(requester.scope, parent, history)
         pending = any(
-            turn.finished and turn.delivery == DeliveryStage.PENDING
-            for agent in self.store.list(scope)
+            turn.finished
+            and turn.delivery == DeliveryStage.PENDING
+            and agent.requester(turn) == requester
+            for agent in self.store.list(requester.scope)
             if agent.parent == parent
             for turn in agent.turns
         )
-        self.schedule(scope)
+        self.schedule(requester.scope)
         return pending
 
     async def close(self) -> None:

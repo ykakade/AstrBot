@@ -131,6 +131,8 @@ async def test_restart_reconciles_result_receipts_from_parent_history(
         data = dict(row.value)
         data.pop("parent")
         data["scope"]["sender_id"] = data["owner"].pop("sender_id")
+        for turn in data["turns"]:
+            turn.pop("owner")
         await env.db.insert_preference_or_update(
             "subagent_session", env.scope.umo, agent["agent_id"], data
         )
@@ -153,6 +155,158 @@ async def test_restart_reconciles_result_receipts_from_parent_history(
     if not saved:
         event = env.context.get_event_queue().get_nowait()
         assert event.get_sender_id() == env.event.get_sender_id()
+
+
+def drain_wakeups(env):
+    """Return queued wakeups keyed by sender, failing on duplicate senders."""
+    events = {}
+    queue = env.context.get_event_queue()
+    while not queue.empty():
+        event = queue.get_nowait()
+        assert event.get_sender_id() not in events
+        events[event.get_sender_id()] = event
+    return events
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
+async def test_member_result_is_not_delivered_as_a_later_admin(environment):
+    env = environment
+    env.memory.release = asyncio.Event()
+    member = (await env.speak("bob")).context
+    agent = await env.service.spawn(
+        member, [{"type": "plain", "text": "Member task"}], runtime="memory"
+    )
+    await asyncio.wait_for(env.memory.started.get(), 1)
+    worker = env.service._workers[agent["agent_id"]]
+    await env.speak("admin", "admin")
+    env.memory.release.set()
+    await asyncio.wait_for(worker, 2)
+    await asyncio.gather(*list(env.service.delivery._notifications.values()))
+    event = env.context.get_event_queue().get_nowait()
+    assert "Member task" in event.message_str
+    assert (event.get_sender_id(), event.role) == ("bob", "member")
+    # Speakers without outstanding work must not keep their events alive.
+    await env.speak("carol")
+    assert {
+        caller.event.get_sender_id() for caller in env.service._callers.values()
+    } == {
+        "bob",
+        "carol",
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
+@pytest.mark.parametrize("speaker_role", ["member", "admin"])
+async def test_result_is_not_steered_into_another_senders_turn(
+    environment, speaker_role
+):
+    env = environment
+    env.memory.release = asyncio.Event()
+    member = (await env.speak("bob")).context
+    agent = await env.service.spawn(
+        member, [{"type": "plain", "text": "Member task"}], runtime="memory"
+    )
+    await asyncio.wait_for(env.memory.started.get(), 1)
+    worker = env.service._workers[agent["agent_id"]]
+    speaker = (await env.speak("admin", speaker_role)).context
+    parent = await env.native.open_session(
+        env.scope.umo, session_id=env.scope.conversation_id
+    )
+    observed, finish = asyncio.Event(), asyncio.Event()
+    consumed = InputReceipt()
+    consumed.resolve(True)
+
+    async def settled():
+        observed.set()
+        await finish.wait()
+        parent.active_turn = None
+        return TurnResult()
+
+    steer = MagicMock(return_value=consumed)
+    parent.active_turn = SimpleNamespace(
+        steer=steer, result=settled, input=SimpleNamespace(event=speaker.event)
+    )
+    env.memory.release.set()
+    await asyncio.wait_for(worker, 2)
+    await asyncio.wait_for(observed.wait(), 2)
+    steer.assert_not_called()
+    finish.set()
+    await asyncio.gather(*list(env.service.delivery._notifications.values()))
+    event = env.context.get_event_queue().get_nowait()
+    assert (event.get_sender_id(), event.role) == ("bob", "member")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
+async def test_restart_wakes_each_sender_with_only_their_results(environment):
+    env = environment
+    # The administrator's agent is the first record in the conversation.
+    for sender, role in (("admin", "admin"), ("bob", "member")):
+        turn = (await env.speak(sender, role)).context
+        agent = await env.service.spawn(
+            turn, [{"type": "plain", "text": f"{sender} task"}], runtime="memory"
+        )
+        await env.service.wait(turn, [agent["agent_id"]], 2000, "all")
+    await env.service.close()
+    while not env.context.get_event_queue().empty():
+        env.context.get_event_queue().get_nowait()
+
+    restarted = SubAgentService(SubAgentStore(env.db), {"memory": env.memory})
+    native = AstrAgentRuntime(
+        env.context, agent_configs=env.agent_configs, subagents=restarted
+    )
+    restarted.runtimes["astrbot"] = native
+    await restarted.start(env.context)
+    await asyncio.gather(*list(restarted.delivery._notifications.values()))
+    events = drain_wakeups(env)
+    assert {sender: event.role for sender, event in events.items()} == {
+        "admin": "admin",
+        "bob": "member",
+    }
+    assert "bob task" not in events["admin"].message_str
+    assert "admin task" not in events["bob"].message_str
+
+    # Consuming one sender's wakeup must leave the other sender's queued.
+    parent = AgentSessionRef("astrbot", env.scope.conversation_id)
+    requester = events["bob"].get_extra("_subagent_wakeup")
+    assert not await restarted.delivery.consume_wakeup(
+        requester, parent, events["bob"].message_str
+    )
+    assert await restarted.delivery.consume_wakeup(
+        events["admin"].get_extra("_subagent_wakeup"), parent, ""
+    )
+    await restarted.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["test:GroupMessage:room"], indirect=True)
+async def test_admin_follow_up_is_answered_separately_from_the_members_turn(
+    environment, monkeypatch
+):
+    env = environment
+    env.memory.release = asyncio.Event()
+    # Both callers are administrators, so only the sender differs.
+    first = (await env.speak("alice", "admin")).context
+    agent = await env.service.spawn(
+        first, [{"type": "plain", "text": "First task"}], runtime="memory"
+    )
+    session_id, _ = await asyncio.wait_for(env.memory.started.get(), 1)
+    steer = MagicMock(return_value=None)
+    monkeypatch.setattr(env.memory.handles[session_id], "steer_turn", steer)
+    second = (await env.speak("admin", "admin")).context
+    message = [{"type": "plain", "text": "Second task"}]
+    await env.service.send(second, agent["agent_id"], message)
+    steer.assert_not_called()
+    worker = env.service._workers[agent["agent_id"]]
+    env.memory.release.set()
+    await asyncio.wait_for(worker, 2)
+    await asyncio.gather(*list(env.service.delivery._notifications.values()))
+    events = drain_wakeups(env)
+    assert set(events) == {"alice", "admin"}
+    assert "Second task" not in events["alice"].message_str
+    assert "First task" not in events["admin"].message_str
 
 
 @pytest.mark.asyncio

@@ -42,7 +42,9 @@ Delegated input supports text, images, and file references. Images from the orig
 
 ## Restart and conversation behavior
 
-Users in the same conversation share its subagents. Results return to the original parent conversation, even if you switch conversations. Deleted or stopped parents are not woken.
+In a group, members can only see, follow up on, and stop subagents they started themselves. AstrBot administrators can manage every subagent in the conversation; once an administrator sends follow-up instructions to a member's subagent, only administrators can use it. Each result is processed with the identity and permissions of the user who requested it.
+
+Results return to the original parent conversation, even if you switch conversations. Deleted or stopped parents are not woken.
 
 After a restart, queued and unfinished tasks are marked interrupted and are not replayed automatically. Check their status, then ask the main agent to send new instructions to continue in the same subagent conversation.
 

@@ -11,7 +11,10 @@ from astrbot.core.agent.tool import ToolSet
 from astrbot.core.astr_agent_runtime.subagents.caller import AgentCaller
 from astrbot.core.astr_agent_runtime.subagents.context import SubAgentContext
 from astrbot.core.astr_agent_runtime.subagents.service import SubAgentService
-from astrbot.core.astr_agent_runtime.subagents.store import AgentScope
+from astrbot.core.astr_agent_runtime.subagents.store import (
+    AgentRequester,
+    AgentScope,
+)
 from astrbot.core.astr_agent_runtime.tools.subagent import (
     SUBAGENT_TOOL_NAMES,
     CancelAgentTool,
@@ -74,7 +77,8 @@ async def apply_subagents(
             return False
         parent = event.agent_session
         if (
-            list(wakeup) != [scope.umo, scope.conversation_id]
+            not isinstance(wakeup, AgentRequester)
+            or wakeup.scope != scope
             or not isinstance(service, SubAgentService)
             or not enabled
             or active_event_registry.get_background_stop_signal(event).is_set()
@@ -83,7 +87,7 @@ async def apply_subagents(
             event.stop_event()
             return False
         if not await service.delivery.consume_wakeup(
-            scope, parent, json.dumps(req.contexts, ensure_ascii=False)
+            wakeup, parent, json.dumps(req.contexts, ensure_ascii=False)
         ):
             event.stop_event()
             return False
@@ -191,15 +195,6 @@ async def begin_main_agent(
         else ToolSet(),
     )
     run_context.context = parent
-    caller = AgentCaller(
-        parent.context,
-        parent.event,
-        scope,
-        parent.delegable_tools,
-        parent,
-        limits=original.context.get_config(umo=scope.umo)
-        .get("agent", {})
-        .get("config", {})
-        .get("subagents", {}),
+    service.delivery.register(
+        AgentCaller(parent.context, parent.event, scope, parent.delegable_tools, parent)
     )
-    service.delivery.callers[scope] = caller

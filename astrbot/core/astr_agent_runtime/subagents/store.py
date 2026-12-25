@@ -25,6 +25,15 @@ class AgentScope:
     conversation_id: str
 
 
+@dataclass(frozen=True)
+class AgentRequester:
+    """Sender and effective role that submitted work within one main conversation."""
+
+    scope: AgentScope
+    sender_id: str
+    is_admin: bool
+
+
 class AgentState(str, Enum):
     """State of a single input execution, rather than the lifetime of an agent."""
 
@@ -61,6 +70,8 @@ class TaskRecord:
     completed_steps: int = 0
     delivery: DeliveryStage = DeliveryStage.PENDING
     send_to_user: bool = True
+    # Identity snapshot of the caller that submitted this input.
+    owner: dict = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -93,6 +104,19 @@ class AgentRecord:
                 (turn for turn in self.turns if turn.state == AgentState.PENDING),
                 self.turns[-1],
             ),
+        )
+
+    def requester(self, turn: TaskRecord) -> AgentRequester:
+        """Identify who must receive a turn's result.
+
+        Args:
+            turn: Accepted input belonging to this agent.
+
+        Returns:
+            Identity captured when the input was submitted.
+        """
+        return AgentRequester(
+            self.scope, turn.owner["sender_id"], bool(turn.owner.get("was_admin"))
         )
 
     def describe(self, turn: TaskRecord | None = None, *, result: bool = False) -> dict:
@@ -177,6 +201,8 @@ class SubAgentStore:
                                 ),
                                 "state": AgentState(turn["state"]),
                                 "delivery": DeliveryStage(turn["delivery"]),
+                                # Earlier records only kept the agent's last caller.
+                                "owner": turn.get("owner") or owner,
                             }
                         )
                         for turn in data["turns"]

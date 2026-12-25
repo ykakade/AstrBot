@@ -15,6 +15,8 @@ from astrbot.core.agent.input import format_input_content
 from astrbot.core.agent.output import PlainOutput
 from astrbot.core.agent.run_context import ContextWrapper
 from astrbot.core.agent.runtime import (
+    AgentPermissions,
+    AgentRole,
     AgentRuntime,
     AgentSession,
     AgentSessionRef,
@@ -187,7 +189,8 @@ async def environment(database, request):
         "max_steps": 30,
     }
     context.get_config = lambda **kwargs: {
-        "agent": {"runtime": "astrbot", "config": {"subagents": config}}
+        "admins_id": ["admin"],
+        "agent": {"runtime": "astrbot", "config": {"subagents": config}},
     }
     event = AgentWakeupEvent(
         context=context,
@@ -238,8 +241,32 @@ async def environment(database, request):
         config_ids.append(record.config_id)
         return record
 
+    async def speak(sender_id, role="member"):
+        """Start a main turn for another sender in the same conversation."""
+        source = copy.copy(event)
+        source._extras = {}
+        source.message_obj = copy.deepcopy(event.message_obj)
+        source.message_obj.sender.user_id = sender_id
+        source.role = role
+        turn = ContextWrapper(
+            context=AstrAgentContext(
+                context=context,
+                event=source,
+                permissions=AgentPermissions(AgentRole(role)),
+                plugin_tools=wrapper.context.plugin_tools,
+                plugin_skills=wrapper.context.plugin_skills,
+                agent_session=wrapper.context.agent_session,
+                _runtime=native,
+            )
+        )
+        await subagent.begin_main_agent(
+            turn, conversation_id=conversation.cid, tools=ToolSet()
+        )
+        return turn
+
     env = SimpleNamespace(
         save_agent=save_agent,
+        speak=speak,
         agent_configs=agent_configs,
         runtimes=runtimes,
         db=database,

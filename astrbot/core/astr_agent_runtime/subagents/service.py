@@ -13,7 +13,6 @@ from uuid import uuid4
 from astrbot import logger
 from astrbot.core.agent.input import parse_input_content
 from astrbot.core.agent.runtime import (
-    AgentPermissions,
     AgentRuntime,
     AgentTurn,
     InputReceipt,
@@ -27,7 +26,7 @@ from .context import SubAgentContext
 from .delivery import AgentResultDelivery
 from .store import (
     AgentRecord,
-    AgentScope,
+    AgentRequester,
     AgentState,
     DeliveryStage,
     SubAgentStore,
@@ -47,7 +46,7 @@ class SubAgentService:
         self._turn_handles: dict[str, AgentTurn] = {}
         self._workers: dict[str, asyncio.Task[None]] = {}
         self._deliveries: dict[str, set[asyncio.Task[None]]] = {}
-        self._callers: dict[AgentScope, AgentCaller] = {}
+        self._callers: dict[AgentRequester, AgentCaller] = {}
         self._task_callers: dict[tuple[str, int], AgentCaller] = {}
         self.delivery = AgentResultDelivery(store, self._callers, self.runtimes)
         self._changed = asyncio.Condition()
@@ -118,17 +117,38 @@ class SubAgentService:
             raise ValueError("Subagent tools require an explicit parent agent session")
         if active_event_registry.get_background_stop_signal(context.event).is_set():
             raise ValueError("Cannot use subagents after the session was stopped")
-        previous = self._callers.get(context.subagent_scope)
         caller = AgentCaller(
             context.context,
             context.event,
             context.subagent_scope,
             context.delegable_tools,
             context,
-            limits=previous.limits if previous is not None else {},
+            limits=context.context.get_config(umo=context.subagent_scope.umo)
+            .get("agent", {})
+            .get("config", {})
+            .get("subagents", {}),
         )
-        self._callers[caller.scope] = caller
+        self.delivery.register(caller)
         return caller
+
+    def _get_agent(self, caller: AgentCaller, agent_id: str) -> AgentRecord:
+        """Look up an agent that the caller may control.
+
+        Args:
+            caller: Current caller resolved from its tool context.
+            agent_id: Public agent ID.
+
+        Returns:
+            The requested agent session.
+
+        Raises:
+            ValueError: If the ID is unknown or belongs to another sender.
+        """
+        agent = self.store.get(agent_id, caller.scope)
+        if not caller.can_access(agent):
+            # Match an unknown ID so members cannot probe for other agents.
+            raise ValueError(f"Unknown subagent: {agent_id}")
+        return agent
 
     async def spawn(
         self,
@@ -172,8 +192,7 @@ class SubAgentService:
             options["name"] = name.strip()
         input = DelegatedAgentInput(
             event=caller.event,
-            permissions=caller.agent_context.permissions
-            or AgentPermissions.from_event(caller.event),
+            permissions=caller.permissions,
             content=content,
             plugin_tools=caller.agent_context.plugin_tools,
             plugin_skills=caller.agent_context.plugin_skills,
@@ -196,6 +215,7 @@ class SubAgentService:
                 raise ValueError(
                     "Agent runtime returned a conversation already owned by another agent"
                 )
+            owner = caller.owner_metadata()
             agent = AgentRecord(
                 agent_id=uuid4().hex,
                 scope=caller.scope,
@@ -203,7 +223,7 @@ class SubAgentService:
                 name=options.get("name") or "worker",
                 options=options,
                 conversation_id=conversation_id,
-                owner=caller.owner_metadata(),
+                owner=owner,
                 parent=parent,
                 turns=[
                     TaskRecord(
@@ -211,6 +231,7 @@ class SubAgentService:
                         messages,
                         permissions=input.permissions,
                         send_to_user=input.send_to_user,
+                        owner=owner,
                     )
                 ],
                 next_turn_id=2,
@@ -265,25 +286,28 @@ class SubAgentService:
             caller = self._caller(context)
             content = parse_input_content(messages)
             messages = [item.model_dump(exclude_none=True) for item in content]
-            agent = self.store.get(agent_id, caller.scope)
+            agent = self._get_agent(caller, agent_id)
             runtime = self.runtimes.get(agent.runtime)
             if runtime is None:
                 raise ValueError(f"Agent runtime unavailable: {agent.runtime}")
             turn = TaskRecord(
                 agent.next_turn_id,
                 messages,
-                permissions=caller.agent_context.permissions
-                or AgentPermissions.from_event(caller.event),
+                permissions=caller.permissions,
                 send_to_user=caller.agent_context.send_to_user,
+                owner=caller.owner_metadata(),
             )
             agent.next_turn_id += 1
             agent.turns.append(turn)
-            agent.owner = caller.owner_metadata()
             await self.store.save(agent)
             self._task_callers[(agent.agent_id, turn.turn_id)] = caller
             handle = self._turn_handles.get(agent.agent_id)
-            if handle is not None and (
-                turn.send_to_user or handle.input.event is caller.event
+            # Merged input shares the running turn's result, so it must also share
+            # that turn's requester.
+            if (
+                handle is not None
+                and agent.requester(agent.current) == caller.requester
+                and (turn.send_to_user or handle.input.event is caller.event)
             ):
                 receipt = handle.steer(
                     DelegatedAgentInput(
@@ -326,7 +350,7 @@ class SubAgentService:
                 self._deliveries[agent.agent_id].discard(current)
 
     def list(self, context: SubAgentContext) -> list[dict]:
-        """List sessions visible to the calling main conversation.
+        """List sessions in this conversation that the caller may control.
 
         Args:
             context: Bound main execution.
@@ -334,8 +358,11 @@ class SubAgentService:
         Returns:
             Runtime-independent session metadata.
         """
+        caller = self._caller(context)
         return [
-            agent.describe() for agent in self.store.list(self._caller(context).scope)
+            agent.describe()
+            for agent in self.store.list(caller.scope)
+            if caller.can_access(agent)
         ]
 
     async def result(self, context: SubAgentContext, agent_id: str) -> dict:
@@ -348,7 +375,7 @@ class SubAgentService:
         Returns:
             Current state and optional result with a history receipt.
         """
-        agent = self.store.get(agent_id, self._caller(context).scope)
+        agent = self._get_agent(self._caller(context), agent_id)
         turn = agent.current
         if turn.finished and turn.delivery != DeliveryStage.COMMITTED:
             turn.delivery = DeliveryStage.OBSERVED
@@ -372,7 +399,7 @@ class SubAgentService:
         Raises:
             ValueError: If IDs or waiting options are invalid.
         """
-        scope = self._caller(context).scope
+        caller = self._caller(context)
         if (
             not agent_ids
             or not isinstance(agent_ids, list)
@@ -388,7 +415,8 @@ class SubAgentService:
         selected = [
             (agent, agent.current)
             for agent in [
-                self.store.get(agent_id, scope) for agent_id in dict.fromkeys(agent_ids)
+                self._get_agent(caller, agent_id)
+                for agent_id in dict.fromkeys(agent_ids)
             ]
         ]
 
@@ -430,7 +458,7 @@ class SubAgentService:
             Current result and cancellation status.
         """
         caller = self._caller(context)
-        agent = self.store.get(agent_id, caller.scope)
+        agent = self._get_agent(caller, agent_id)
         handle = self._turn_handles.get(agent.agent_id)
         if handle is not None:
             await handle.cancel()
@@ -682,8 +710,11 @@ class SubAgentService:
                     "Execution stopped before this input was processed",
                 )
                 await self.store.save(agent)
-            elif any(item.state == AgentState.PENDING for item in agent.turns):
-                self._schedule(agent, self._callers.get(agent.scope, caller))
+            elif agent.current.state == AgentState.PENDING:
+                self._schedule(
+                    agent,
+                    self._task_callers[(agent.agent_id, agent.current.turn_id)],
+                )
 
     async def close(self) -> None:
         """Stop active executions, flush records, then close agent runtime resources."""
