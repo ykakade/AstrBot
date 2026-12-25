@@ -7,7 +7,7 @@ import stat
 import time
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -118,6 +118,9 @@ class FakeDb:
 
     async def get_umo_aliases(self, _umos: list[str] | None = None) -> list[object]:
         return []
+
+    async def get_known_umos(self) -> list[tuple[str, datetime]]:
+        return [(umo, datetime.now(UTC)) for umo in self.umo_ids]
 
     async def get_conversation_platform_ids(self) -> list[str]:
         return ["webchat-main"]

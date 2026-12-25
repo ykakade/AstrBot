@@ -823,6 +823,37 @@ class TestRuntimeToolInjection:
         assert req.func_tool is not None
         assert isinstance(req.func_tool.get_tool("future_task"), builder_build.FutureTaskTool)
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("role", ["admin", "member"])
+    async def test_session_list_tool_is_registered_only_for_admins(
+        self, mock_context, mock_event, mock_provider, role
+    ):
+        """Offer the session list only to callers that may use its results."""
+        mock_event.platform_meta.support_proactive_message = True
+        mock_event.role = role
+        mock_event.get_extra.side_effect = lambda key=None, default=None: default
+        req = ProviderRequest(prompt="Tell the other group")
+        with (
+            patch.object(native_execution, "AgentRunner") as runner,
+            patch.object(
+                builder_build,
+                "AstrAgentContext",
+                side_effect=lambda **kwargs: SimpleNamespace(**kwargs),
+            ),
+        ):
+            runner.return_value.reset = AsyncMock()
+            await ama.build_main_agent(
+                event=mock_event,
+                plugin_context=mock_context,
+                config=ama.MainAgentBuildConfig(tool_call_timeout=60),
+                provider=mock_provider,
+                req=req,
+            )
+
+        names = req.func_tool.names()
+        assert "send_message_to_user" in names
+        assert ("list_message_sessions" in names) == (role == "admin")
+
 
 class TestApplyFileExtract:
     """Tests for _apply_file_extract function."""

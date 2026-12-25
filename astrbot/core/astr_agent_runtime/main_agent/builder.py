@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from astrbot.core import logger
+from astrbot.core.agent.runtime import AgentPermissions
 from astrbot.core.agent.tool import ToolSet
 from astrbot.core.agent_input import CollectedInput
 from astrbot.core.astr_agent_runtime.context import (
@@ -15,6 +16,7 @@ from astrbot.core.astr_agent_runtime.runner import AgentRunner
 from astrbot.core.astr_agent_runtime.tools.cron_tools import FutureTaskTool
 from astrbot.core.astr_agent_runtime.tools.message_tools import (
     GetGroupMessageHistoryTool,
+    ListMessageSessionsTool,
     SendMessageToUserTool,
 )
 from astrbot.core.conversation_mgr import ConversationManager
@@ -169,6 +171,9 @@ async def build_main_agent(
         runtime_tool_types.append(FutureTaskTool)
     if event.platform_meta.support_proactive_message:
         runtime_tool_types.append(SendMessageToUserTool)
+        # Only administrators may target other sessions, so only they need the list.
+        if AgentPermissions.from_event(event).is_admin:
+            runtime_tool_types.append(ListMessageSessionsTool)
     if (
         event.get_message_type() == MessageType.GROUP_MESSAGE
         and config.group_message_history_enabled

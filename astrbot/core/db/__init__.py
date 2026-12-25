@@ -954,6 +954,17 @@ class BaseDatabase(abc.ABC):
         """Get alias metadata, optionally restricted to the given UMO list."""
         ...
 
+    @abc.abstractmethod
+    async def get_known_umos(self) -> list[tuple[str, datetime.datetime]]:
+        """List recorded UMOs with the time of their latest record update.
+
+        Returns:
+            Distinct UMOs and naive UTC times, ordered by the newest
+            conversation, alias or sender update, with the raw UMO ascending as
+            a stable tie breaker.
+        """
+        ...
+
     # ====
     # UMO Sender Management
     # ====

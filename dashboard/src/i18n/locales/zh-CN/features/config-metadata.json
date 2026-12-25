@@ -526,7 +526,7 @@
         },
         "identifier": {
           "description": "用户识别",
-          "hint": "在用户提示词前带上用户 ID 信息。"
+          "hint": "在用户提示词前带上用户 ID 信息，并标明管理员身份。"
         },
         "group_name_display": {
           "description": "显示群名称",

@@ -500,7 +500,7 @@ SerpApi Google Search、Google News、Google Images Light、Google Finance 和 G
 
 #### `provider_settings.identifier`
 
-是否在 Prompt 前加上群成员的名字以让模型更好地了解群聊状态。默认为 `false`。启用将略微增加 token 开销。
+是否在 Prompt 前加上群成员的名字以让模型更好地了解群聊状态。发送者是管理员时，还会标明管理员身份。默认为 `false`。启用将略微增加 token 开销。
 
 #### `provider_settings.group_name_display`
 

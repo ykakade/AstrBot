@@ -607,7 +607,7 @@
         },
         "identifier": {
           "description": "ユーザー識別",
-          "hint": "ユーザープロンプトの前にユーザー ID を付加します。"
+          "hint": "ユーザープロンプトの前にユーザー ID を付加します。管理者の場合はその旨も示します。"
         },
         "group_name_display": {
           "description": "グループ名を表示",

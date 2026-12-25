@@ -4,13 +4,13 @@ import uuid
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col, func, select
+from sqlmodel import col, select
 
 from astrbot.core import logger
 from astrbot.core.config_bindings import BINDING_KEY
 from astrbot.core.core_lifecycle import AstrBotCoreLifecycle
 from astrbot.core.db import BaseDatabase
-from astrbot.core.db.po import ConversationV3, Preference, UmoAlias, UmoSender
+from astrbot.core.db.po import Preference
 from astrbot.core.platform.message_session import MessageSession
 from astrbot.core.session_overrides import (
     OVERRIDE_KEY,
@@ -66,26 +66,7 @@ class SessionManagementService:
             UMOs ordered by the newest conversation, alias or sender update,
             with the raw UMO ascending as a stable tie breaker.
         """
-        sources = (
-            select(
-                col(ConversationV3.umo).label("umo"),
-                col(ConversationV3.updated_at).label("updated_at"),
-            )
-            .union_all(
-                select(UmoSender.umo, UmoSender.updated_at),
-                select(UmoAlias.umo, UmoAlias.updated_at),
-            )
-            .subquery()
-        )
-        async with self.db_helper.get_db() as session:
-            session: AsyncSession
-            result = await session.execute(
-                select(sources.c.umo)
-                .where(sources.c.umo.is_not(None), sources.c.umo != "")
-                .group_by(sources.c.umo)
-                .order_by(func.max(sources.c.updated_at).desc(), sources.c.umo.asc())
-            )
-            return [str(row[0]) for row in result.fetchall()]
+        return [umo for umo, _ in await self.db_helper.get_known_umos()]
 
     async def get_umo_alias_map(self, umos: list[str]) -> dict:
         return build_umo_alias_map(await self.db_helper.get_umo_aliases(umos))

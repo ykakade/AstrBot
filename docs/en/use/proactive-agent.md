@@ -118,6 +118,16 @@ AstrBot includes the `send_message_to_user` tool for text, images, voice recordi
 
 The tool does not itself generate images or audio. Generation requires the appropriate model or tool. Files must be accessible to the Agent, and supported media types depend on the platform.
 
+### Sending to another conversation
+
+AstrBot administrators can ask the Agent to send a message to another group or private chat, for example “Tell the Release group that the build is ready.” The Agent uses the `list_message_sessions` tool to find the conversation by its name or `/name` alias, so you do not need to look up the UMO.
+
+- Only administrators can list conversations or send to another one. Other users can only receive messages in their current conversation.
+- The list contains conversations that AstrBot has already recorded on platforms that are currently loaded. If a group is missing, talk to AstrBot there first.
+- When session isolation is on, the members' separate sessions in one group appear as a single group. DingTalk is an exception: its isolated sessions do not contain the group ID and are not listed.
+
+If the Agent does not recognize administrators, enable **User Identification** in the profile. The model then sees that the sender is an administrator.
+
 ## Verification and troubleshooting
 
 Create a one-off task a few minutes ahead that sends a short test reminder. Confirm it appears in the list, verify the time, and keep AstrBot running until delivery. Test complex tasks in an ordinary conversation before scheduling them.

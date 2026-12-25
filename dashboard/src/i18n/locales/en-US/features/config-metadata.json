@@ -502,7 +502,7 @@
         },
         "identifier": {
           "description": "User Identification",
-          "hint": "Prepend the user ID to the user prompt."
+          "hint": "Prepend the user ID to the user prompt. Administrators are also marked as admin."
         },
         "group_name_display": {
           "description": "Display Group Name",

@@ -2616,6 +2616,35 @@ class SQLiteDatabase(BaseDatabase):
             result = await session.execute(query)
             return list(result.scalars().all())
 
+    async def get_known_umos(self) -> list[tuple[str, datetime]]:
+        """List recorded UMOs with the time of their latest record update.
+
+        Returns:
+            Distinct UMOs and naive UTC times, ordered by the newest
+            conversation, alias or sender update, with the raw UMO ascending as
+            a stable tie breaker.
+        """
+        sources = (
+            select(
+                col(ConversationV3.umo).label("umo"),
+                col(ConversationV3.updated_at).label("updated_at"),
+            )
+            .union_all(
+                select(UmoSender.umo, UmoSender.updated_at),
+                select(UmoAlias.umo, UmoAlias.updated_at),
+            )
+            .subquery()
+        )
+        latest = func.max(sources.c.updated_at)
+        async with self.get_db() as session:
+            result = await session.execute(
+                select(sources.c.umo, latest)
+                .where(sources.c.umo.is_not(None), sources.c.umo != "")
+                .group_by(sources.c.umo)
+                .order_by(latest.desc(), sources.c.umo.asc())
+            )
+            return [(str(umo), updated_at) for umo, updated_at in result.all()]
+
     # ====
     # UMO Sender Management
     # ====

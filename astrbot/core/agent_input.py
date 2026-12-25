@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from astrbot.core import logger
 from astrbot.core.agent.message import TextPart
+from astrbot.core.agent.runtime import AgentPermissions
 from astrbot.core.message.components import File, Reply
 from astrbot.core.message.mention_render import supplement_mention_display
 from astrbot.core.platform.agent_wakeup_event import AgentWakeupEvent
@@ -90,7 +91,10 @@ def append_system_reminders(
     if cfg.get("identifier"):
         user_id = event.message_obj.sender.user_id
         user_nickname = event.message_obj.sender.nickname
-        system_parts.append(f"User ID: {user_id}, Nickname: {user_nickname}")
+        # A hint for the model only; tools check the real permissions. It precedes
+        # the nickname because users choose their own nickname text.
+        role = ", Role: admin" if AgentPermissions.from_event(event).is_admin else ""
+        system_parts.append(f"User ID: {user_id}{role}, Nickname: {user_nickname}")
 
     if cfg.get("group_name_display") and event.message_obj.group_id:
         if not event.message_obj.group:
