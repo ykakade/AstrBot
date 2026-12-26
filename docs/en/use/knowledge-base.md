@@ -137,6 +137,7 @@ Under **Config → Manage session mappings**, select knowledge bases and a retri
 ## Maintain a knowledge base
 
 - **Inspect documents**: Use a document's view action under `Documents` to check its parsed chunks.
+- **Correct a chunk**: Click the pencil icon next to a chunk to edit its text. Saving calls the embedding model again for that chunk, and retrieval uses the new text immediately. The other chunks and the original file are not changed.
 - **Update material**: Delete the outdated document and upload its replacement so contradictory versions are not retrieved together. Keep copies of the originals.
 - **Tune retrieval**: Under `Settings`, adjust dense and sparse retrieval counts or select a rerank provider. Dense retrieval focuses on semantic similarity; sparse retrieval focuses on word matching.
 - **Rename carefully**: Profiles select knowledge bases by name, so update affected profiles after renaming one.

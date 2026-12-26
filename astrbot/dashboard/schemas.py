@@ -324,6 +324,10 @@ class KnowledgeBaseUrlImportRequest(OpenModel):
     max_retries: int | None = None
 
 
+class KnowledgeBaseChunkUpdateRequest(OpenModel):
+    content: str | None = None
+
+
 class KnowledgeBaseRetrieveRequest(OpenModel):
     query: str | None = None
     top_k: int | None = None

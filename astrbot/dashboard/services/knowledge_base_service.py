@@ -749,6 +749,39 @@ class KnowledgeBaseService:
         await kb_helper.delete_document(doc_id)
         return None, "删除文档成功"
 
+    async def update_chunk(self, data: object) -> tuple[None, str]:
+        """Replace the text of a chunk and re-index it.
+
+        Args:
+            data: Mapping with kb_id, doc_id, chunk_id, and the new content.
+
+        Returns:
+            Empty data and a success message.
+
+        Raises:
+            KnowledgeBaseServiceError: If a parameter is missing, the content is
+                blank, or the knowledge base or chunk does not exist.
+        """
+        payload = self._payload(data)
+        kb_id = payload.get("kb_id")
+        chunk_id = payload.get("chunk_id")
+        doc_id = payload.get("doc_id")
+        content = payload.get("content")
+        if not kb_id:
+            raise KnowledgeBaseServiceError("缺少参数 kb_id")
+        if not chunk_id:
+            raise KnowledgeBaseServiceError("缺少参数 chunk_id")
+        if not doc_id:
+            raise KnowledgeBaseServiceError("缺少参数 doc_id")
+        if not isinstance(content, str) or not content.strip():
+            raise KnowledgeBaseServiceError("文本块内容不能为空")
+        kb_helper = await self.get_kb_manager().get_kb(kb_id)
+        if not kb_helper:
+            raise KnowledgeBaseServiceError("知识库不存在")
+        if not await kb_helper.update_chunk(chunk_id, doc_id, content.strip()):
+            raise KnowledgeBaseServiceError("文本块不存在")
+        return None, "更新文本块成功"
+
     async def delete_chunk(self, data: object) -> tuple[None, str]:
         payload = self._payload(data)
         kb_id = payload.get("kb_id")

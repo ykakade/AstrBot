@@ -9,6 +9,7 @@ from astrbot.core import logger
 from astrbot.dashboard.async_utils import run_maybe_async
 from astrbot.dashboard.responses import error, ok
 from astrbot.dashboard.schemas import (
+    KnowledgeBaseChunkUpdateRequest,
     KnowledgeBaseCreateRequest,
     KnowledgeBaseImportRequest,
     KnowledgeBaseRequest,
@@ -270,6 +271,31 @@ async def list_knowledge_base_chunks(
             page_size=_to_int(request.query_params.get("page_size"), 100),
         ),
         prefix="获取块列表失败",
+    )
+
+
+@router.put("/knowledge-bases/{kb_id}/chunks/{chunk_id}")
+async def update_knowledge_base_chunk(
+    kb_id: str,
+    chunk_id: str,
+    payload: KnowledgeBaseChunkUpdateRequest,
+    request: Request,
+    _auth: AuthContext = Depends(require_kb_scope),
+    service: KnowledgeBaseService = Depends(get_service),
+):
+    document_id = request.query_params.get("document_id") or request.query_params.get(
+        "doc_id"
+    )
+    return await _run(
+        lambda: service.update_chunk(
+            {
+                "kb_id": kb_id,
+                "chunk_id": chunk_id,
+                "doc_id": document_id,
+                "content": payload.content,
+            }
+        ),
+        prefix="更新文本块失败",
     )
 
 

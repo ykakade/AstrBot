@@ -179,6 +179,41 @@ class EmbeddingStorage:
             pass
         await self.save_index()
 
+    async def update(self, vector: np.ndarray, id: int) -> None:
+        """Replace the vector stored under an ID, adding it if it is missing.
+
+        The previous vector is restored in memory if the index cannot be saved.
+
+        Args:
+            vector: Replacement embedding.
+            id: Internal ID shared with the document row.
+
+        Raises:
+            ValueError: If the vector does not match the index dimension.
+        """
+        import faiss
+
+        assert self.index is not None, "FAISS index is not initialized."
+        if vector.shape != (self.dimension,):
+            raise ValueError(
+                f"向量维度不匹配, 期望: {(self.dimension,)}, 实际: {vector.shape}",
+            )
+
+        ids = np.array([id], dtype=np.int64)
+        # IndexIDMap cannot reconstruct by external ID, so resolve the position.
+        positions = np.flatnonzero(faiss.vector_to_array(self.index.id_map) == id)
+        previous = [self.index.index.reconstruct(int(pos)) for pos in positions]
+
+        self.index.remove_ids(ids)
+        self.index.add_with_ids(vector.reshape(1, -1), ids)
+        try:
+            await self.save_index()
+        except BaseException:
+            self.index.remove_ids(ids)
+            for old_vector in previous:
+                self.index.add_with_ids(old_vector.reshape(1, -1), ids)
+            raise
+
     async def save_index(self) -> None:
         """保存索引（兼容含非 ASCII 字符的 Windows 路径）"""
         if self.index is None or not self.path:

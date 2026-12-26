@@ -707,6 +707,38 @@ class KBHelper:
         )
         await self.refresh_kb()
 
+    async def update_chunk(self, chunk_id: str, doc_id: str, content: str) -> bool:
+        """Replace a chunk's text and re-index it for dense and sparse retrieval.
+
+        Args:
+            chunk_id: ID of the chunk to edit.
+            doc_id: ID of the document that must own the chunk.
+            content: Replacement text.
+
+        Returns:
+            True if the chunk was updated, or False if the document does not
+            exist or does not contain the chunk.
+        """
+        vec_db = await self._ensure_vec_db()
+        doc = await self.get_document(doc_id)
+        chunk = await vec_db.document_storage.get_document_by_doc_id(chunk_id)
+        if (
+            doc is None
+            or chunk is None
+            or json.loads(chunk["metadata"]).get("kb_doc_id") != doc_id
+        ):
+            return False
+
+        # Embed with the document title, exactly as upload_document() does.
+        document_title = Path(doc.doc_name).stem.strip()
+        return await vec_db.update(
+            chunk_id,
+            content,
+            embedding_content=f"{document_title}\n\n{content}"
+            if document_title
+            else None,
+        )
+
     async def delete_chunk(self, chunk_id: str, doc_id: str) -> None:
         """删除单个文本块及其相关数据"""
         vec_db: FaissVecDB = self.vec_db  # type: ignore

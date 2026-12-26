@@ -1380,6 +1380,36 @@ async def test_v1_knowledge_base_create_validation_uses_api_error_shape(
 
 
 @pytest.mark.asyncio
+async def test_v1_knowledge_chunk_update_requires_auth_and_forwards_edit(
+    asgi_app,
+    asgi_client: httpx.AsyncClient,
+    monkeypatch,
+):
+    update_chunk = AsyncMock(return_value=(None, "updated"))
+    monkeypatch.setattr(
+        asgi_app.state.services.knowledge_bases, "update_chunk", update_chunk
+    )
+    url = "/api/v1/knowledge-bases/kb-1/chunks/chunk-1?document_id=doc-1"
+
+    anonymous = await asgi_client.put(url, json={"content": "new"})
+    assert anonymous.status_code == 401
+    update_chunk.assert_not_awaited()
+
+    response = await asgi_client.put(
+        url, json={"content": "new"}, headers=_jwt_headers()
+    )
+    assert response.json()["status"] == "ok"
+    update_chunk.assert_awaited_once_with(
+        {
+            "kb_id": "kb-1",
+            "chunk_id": "chunk-1",
+            "doc_id": "doc-1",
+            "content": "new",
+        }
+    )
+
+
+@pytest.mark.asyncio
 async def test_v1_conversation_path_id_allows_slash(asgi_client: httpx.AsyncClient):
     response = await asgi_client.get(
         "/api/v1/conversations/conversation%2Fwith%2Fslash",

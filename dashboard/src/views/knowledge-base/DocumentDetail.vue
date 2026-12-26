@@ -147,6 +147,13 @@
                 color="info"
                 @click="viewChunk(item)"
               />
+              <v-btn
+                icon="mdi-pencil"
+                variant="text"
+                size="small"
+                :aria-label="t('chunks.edit')"
+                @click="editChunk(item)"
+              />
               <!-- 删除 -->
               <v-btn
                 icon="mdi-delete"
@@ -242,6 +249,41 @@
       </v-card>
     </v-dialog>
 
+    <!-- 编辑分块对话框 -->
+    <v-dialog v-model="showEditDialog" max-width="800px" :persistent="savingChunk || editChanged" scrollable>
+      <v-card>
+        <v-card-title class="text-h3 pa-4 pb-0 pl-6">
+          {{ t('edit.title') }} #{{ (selectedChunk?.chunk_index || 0) + 1 }}
+        </v-card-title>
+        <v-card-text class="pa-6">
+          <v-textarea
+            v-model="editContent"
+            :label="t('edit.content')"
+            :disabled="savingChunk"
+            variant="outlined"
+            rows="12"
+            autofocus
+            counter
+          />
+        </v-card-text>
+        <v-card-actions class="pa-4">
+          <v-spacer />
+          <v-btn variant="text" :disabled="savingChunk" @click="showEditDialog = false">
+            {{ t('edit.cancel') }}
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="tonal"
+            :loading="savingChunk"
+            :disabled="!editContent.trim() || !editChanged"
+            @click="saveChunk"
+          >
+            {{ t('edit.save') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- 消息提示 -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color">
       {{ snackbar.text }}
@@ -275,6 +317,10 @@ const chunks = ref<any[]>([])
 const searchQuery = ref('')
 const showViewDialog = ref(false)
 const selectedChunk = ref<any>(null)
+const showEditDialog = ref(false)
+const editContent = ref('')
+const savingChunk = ref(false)
+const editChanged = computed(() => editContent.value !== selectedChunk.value?.content)
 
 // 分页状态
 const page = ref(1)
@@ -381,6 +427,37 @@ const handlePageSizeChange = (newPageSize: number) => {
 const viewChunk = (chunk: any) => {
   selectedChunk.value = chunk
   showViewDialog.value = true
+}
+
+// 编辑分块
+const editChunk = (chunk: any) => {
+  selectedChunk.value = chunk
+  editContent.value = chunk.content
+  showEditDialog.value = true
+}
+
+const saveChunk = async () => {
+  savingChunk.value = true
+  try {
+    const response = await knowledgeApi.updateChunk(
+      kbId.value,
+      selectedChunk.value.chunk_id,
+      docId.value,
+      editContent.value
+    )
+    if (response.data.status === 'ok') {
+      showEditDialog.value = false
+      showSnackbar(t('edit.saveSuccess'))
+      loadChunks()
+    } else {
+      showSnackbar(response.data.message || t('edit.saveFailed'), 'error')
+    }
+  } catch (error) {
+    console.error('Failed to update chunk:', error)
+    showSnackbar(t('edit.saveFailed'), 'error')
+  } finally {
+    savingChunk.value = false
+  }
 }
 
 // 删除分块

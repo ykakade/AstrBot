@@ -91,6 +91,25 @@ class BaseVecDB:
         ...
 
     @abc.abstractmethod
+    async def update(
+        self,
+        doc_id: str,
+        content: str,
+        embedding_content: str | None = None,
+    ) -> bool:
+        """Replace a document's text and embedding, keeping its IDs and metadata.
+
+        Args:
+            doc_id: External document ID.
+            content: Replacement text to store.
+            embedding_content: Optional enriched text used only for the embedding.
+
+        Returns:
+            True if the document was updated, or False if it did not exist.
+        """
+        ...
+
+    @abc.abstractmethod
     async def delete(self, doc_id: str) -> bool:
         """Delete a document by its external ID.
 

@@ -372,6 +372,34 @@ class DocumentStorage:
                     await self._delete_fts_row(session, int(document.id), document.text)
                 await session.delete(document)
 
+    async def update_document_text(self, doc_id: str, content: str) -> bool:
+        """Replace a document's text and its full-text index entry.
+
+        The row keeps its integer ID, metadata, and position in the document list.
+
+        Args:
+            doc_id: External ID of the document.
+            content: Replacement text.
+
+        Returns:
+            True if the document was updated, or False if it did not exist.
+        """
+        assert self.engine is not None, "Database connection is not initialized."
+
+        async with self.get_session() as session, session.begin():
+            query = select(Document).where(col(Document.doc_id) == doc_id)
+            result = await session.execute(query)
+            document = result.scalar_one_or_none()
+            if document is None or document.id is None:
+                return False
+
+            # The contentless FTS5 table needs the old text to drop its tokens.
+            await self._delete_fts_row(session, document.id, document.text)
+            document.text = content
+            document.updated_at = datetime.now()
+            await self._insert_fts_row(session, document.id, content)
+            return True
+
     async def get_document_by_doc_id(self, doc_id: str):
         """Retrieve a document by its doc_id.
 

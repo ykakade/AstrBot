@@ -359,6 +359,58 @@ class FaissVecDB(BaseVecDB):
                     f"Failed to roll back document storage entry {doc_id}: {exc}",
                 )
 
+    async def update(
+        self,
+        doc_id: str,
+        content: str,
+        embedding_content: str | None = None,
+    ) -> bool:
+        """Replace a chunk's text and vector, keeping its IDs and metadata.
+
+        Args:
+            doc_id: External ID of the chunk.
+            content: Replacement text to store.
+            embedding_content: Optional enriched text used only for the embedding.
+
+        Returns:
+            True if the chunk was updated, or False if it did not exist.
+
+        Raises:
+            ValueError: If the provider does not return exactly one vector of the
+                index dimension.
+        """
+        # Embed before taking the lock so a slow provider does not block writers.
+        # Use the batch API because that is how uploads embed document text.
+        embeddings = await self.embedding_provider.get_embeddings_batch(
+            [content if embedding_content is None else embedding_content],
+        )
+        vectors = np.asarray(embeddings, dtype=np.float32)
+        expected_shape = (1, self.embedding_storage.dimension)
+        if vectors.shape != expected_shape:
+            raise ValueError(
+                f"向量维度不匹配, 期望: {expected_shape}, 实际: {vectors.shape}",
+            )
+
+        async with self.io_lock:
+            current = await self.document_storage.get_document_by_doc_id(doc_id)
+            if current is None:
+                return False
+
+            await self.document_storage.update_document_text(doc_id, content)
+            try:
+                await self.embedding_storage.update(vectors[0], current["id"])
+            except Exception:
+                # The two stores share no transaction; undo the text change so
+                # the chunk keeps matching its previous vector.
+                try:
+                    await self.document_storage.update_document_text(
+                        doc_id, current["text"]
+                    )
+                except Exception as exc:
+                    logger.warning(f"Failed to roll back chunk {doc_id}: {exc}")
+                raise
+            return True
+
     async def delete(self, doc_id: str) -> bool:
         """Delete a chunk and its vector.
 

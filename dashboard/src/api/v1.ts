@@ -1532,6 +1532,20 @@ export const knowledgeApi = {
       }),
     );
   },
+  updateChunk(
+    kbId: string,
+    chunkId: string,
+    documentId: string,
+    content: string,
+  ) {
+    return typed<OpenConfig>(
+      openApiV1.updateKnowledgeChunk({
+        path: { kb_id: kbId, chunk_id: chunkId },
+        query: { document_id: documentId },
+        body: { content },
+      }),
+    );
+  },
   deleteChunk(kbId: string, chunkId: string, documentId: string) {
     return typed<OpenConfig>(
       openApiV1.deleteKnowledgeChunk({
