@@ -11,7 +11,6 @@ from astrbot.core.core_lifecycle import AstrBotCoreLifecycle
 from astrbot.core.db import BaseDatabase
 from astrbot.core.platform.message_session import MessageSesion
 from astrbot.core.platform.sources.webchat.message_parts_helper import (
-    build_message_chain_from_payload,
     strip_message_parts_path_fields,
     webchat_message_parts_have_content,
 )
@@ -29,6 +28,7 @@ from astrbot.dashboard.services.chat_service import (
     BotMessageAccumulator,
     collect_plain_text_from_message_parts,
 )
+from astrbot.dashboard.services.im_message_parts import build_im_message_chain
 
 SendJson = Callable[[dict], Awaitable[None]]
 ReceiveJson = Callable[[], Awaitable[Any]]
@@ -673,13 +673,6 @@ class OpenApiService:
     def get_chat_configs(self) -> dict:
         return {"configs": self.get_chat_config_list()}
 
-    async def build_message_chain_from_payload(self, message_payload: str | list):
-        return await build_message_chain_from_payload(
-            message_payload,
-            get_attachment_by_id=self.db.get_attachment_by_id,
-            strict=True,
-        )
-
     async def send_message(self, post_data: object) -> None:
         payload = post_data if isinstance(post_data, dict) else {}
         message_payload = payload.get("message", {})
@@ -710,7 +703,11 @@ class OpenApiService:
             )
 
         try:
-            message_chain = await self.build_message_chain_from_payload(message_payload)
+            message_chain = await build_im_message_chain(
+                message_payload,
+                platform=platform_inst,
+                get_attachment_by_id=self.db.get_attachment_by_id,
+            )
             await platform_inst.send_by_session(session, message_chain)
         except OpenApiServiceError:
             raise

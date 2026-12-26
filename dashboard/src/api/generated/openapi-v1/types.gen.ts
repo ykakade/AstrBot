@@ -338,10 +338,274 @@ export type HTTPValidationError = {
     detail?: Array<ValidationError>;
 };
 
+/**
+ * Row of buttons.
+ */
+export type ImActionRowPart = {
+    type: 'actionrow';
+    buttons: Array<ImButton>;
+    /**
+     * Text shown by platforms that cannot render the buttons.
+     */
+    fallback_text?: string;
+    /**
+     * Seconds until callback buttons expire.
+     */
+    action_timeout?: number;
+    [key: string]: unknown | string | ImButton | number;
+};
+
+export type type = 'actionrow';
+
+/**
+ * Mention of one user.
+ */
+export type ImAtPart = {
+    type: 'at';
+    user_id: (string | number);
+    /**
+     * Name shown in the mention. Telegram needs the username here, without the leading @.
+     */
+    name?: string;
+    [key: string]: unknown | string;
+};
+
+export type type2 = 'at';
+
+export type ImButton = {
+    id: string;
+    label: string;
+    action: ({
+    type: "callback";
+    /**
+     * JSON value passed to the plugin that handles the click.
+     */
+    data?: unknown;
+} | {
+    type: "url";
+    url: string;
+});
+    style?: 'default' | 'primary' | 'success' | 'danger';
+};
+
+export type style = 'default' | 'primary' | 'success' | 'danger';
+
+export type ImButtonInteractionPart = {
+    type: 'button_interaction';
+    callback_data: string;
+    source_message_id?: (string | number);
+    [key: string]: unknown | string;
+};
+
+export type type3 = 'button_interaction';
+
+/**
+ * Recommended friend or group. OneBot v11 only.
+ */
+export type ImContactPart = {
+    type: 'contact';
+    contact_type: 'qq' | 'group';
+    id: number;
+    [key: string]: unknown | string | number;
+};
+
+export type type4 = 'contact';
+
+export type contact_type = 'qq' | 'group';
+
+/**
+ * QQ emoji. OneBot v11 only.
+ */
+export type ImFacePart = {
+    type: 'face';
+    id: number;
+    [key: string]: unknown | string | number;
+};
+
+export type type5 = 'face';
+
+/**
+ * Native JSON card. OneBot v11, KOOK and WebChat only.
+ */
+export type ImJsonPart = {
+    type: 'json';
+    /**
+     * Card payload in the format of the target platform.
+     */
+    data: ({
+    [key: string]: unknown;
+} | string);
+    [key: string]: unknown | string;
+};
+
+export type type6 = 'json';
+
+/**
+ * OneBot v11 only.
+ */
+export type ImLocationPart = {
+    type: 'location';
+    lat: number;
+    lon: number;
+    title?: string;
+    content?: string;
+    [key: string]: unknown | string | number;
+};
+
+export type type7 = 'location';
+
+/**
+ * Uploaded attachment. `audio` is an alias of `record`.
+ */
+export type ImMediaPart = {
+    type: 'image' | 'record' | 'audio' | 'video' | 'file';
+    /**
+     * ID of an uploaded attachment.
+     */
+    attachment_id: string;
+    /**
+     * Display name of the file.
+     */
+    filename?: string;
+    [key: string]: unknown | string;
+};
+
+export type type8 = 'image' | 'record' | 'audio' | 'video' | 'file';
+
+export type ImMessagePart = ImTextPart | ImMediaPart | ImReplyPart | ImButtonInteractionPart | ImAtPart | ImSignalPart | ImActionRowPart | ImJsonPart | ImNodePart | ImNodesPart | ImFacePart | ImPokePart | ImSharePart | ImLocationPart | ImMusicPart | ImContactPart;
+
 export type ImMessageRequest = {
     umo: string;
-    message: (string | Array<MessagePart>);
+    message: (string | Array<ImMessagePart>);
 };
+
+/**
+ * OneBot v11 only.
+ */
+export type ImMusicPart = {
+    type: 'music';
+    music_type: 'qq' | '163' | 'xm' | 'custom';
+    /**
+     * Song ID. Required unless `music_type` is `custom`.
+     */
+    id?: number;
+    /**
+     * Required when `music_type` is `custom`.
+     */
+    url?: string;
+    /**
+     * Required when `music_type` is `custom`.
+     */
+    audio?: string;
+    /**
+     * Required when `music_type` is `custom`.
+     */
+    title?: string;
+    content?: string;
+    image?: string;
+    [key: string]: unknown | string | number;
+};
+
+export type type9 = 'music';
+
+export type music_type = 'qq' | '163' | 'xm' | 'custom';
+
+/**
+ * One forwarded message. OneBot v11 and Satori only.
+ */
+export type ImNodePart = {
+    type: 'node';
+    user_id: (string | number);
+    name?: string;
+    /**
+     * Accepts text, media, at, face and json parts.
+     */
+    content: Array<ImMessagePart>;
+    [key: string]: unknown | string | ImMessagePart;
+};
+
+export type type10 = 'node';
+
+/**
+ * Merged forward of several messages. OneBot v11 and Satori only.
+ */
+export type ImNodesPart = {
+    type: 'nodes';
+    /**
+     * Forwarded messages. `type` may be omitted here.
+     */
+    nodes: Array<{
+        user_id: (string | number);
+        name?: string;
+        content: Array<ImMessagePart>;
+        [key: string]: unknown | string | ImMessagePart;
+    }>;
+    [key: string]: unknown | string;
+};
+
+export type type11 = 'nodes';
+
+/**
+ * OneBot v11 only.
+ */
+export type ImPokePart = {
+    type: 'poke';
+    /**
+     * User to poke.
+     */
+    id: (string | number);
+    poke_type?: string;
+    [key: string]: unknown | string;
+};
+
+export type type12 = 'poke';
+
+/**
+ * Quoted message. It cannot be the only part.
+ */
+export type ImReplyPart = {
+    type: 'reply';
+    message_id: (string | number);
+    selected_text?: string;
+    [key: string]: unknown | string;
+};
+
+export type type13 = 'reply';
+
+/**
+ * Link card. OneBot v11 only.
+ */
+export type ImSharePart = {
+    type: 'share';
+    url: string;
+    title: string;
+    content?: string;
+    image?: string;
+    [key: string]: unknown | string;
+};
+
+export type type14 = 'share';
+
+/**
+ * Part without fields. `rps`, `dice` and `shake` are OneBot v11 only.
+ */
+export type ImSignalPart = {
+    type: 'at_all' | 'rps' | 'dice' | 'shake';
+    [key: string]: unknown | string;
+};
+
+export type type15 = 'at_all' | 'rps' | 'dice' | 'shake';
+
+/**
+ * Text. `text` is an alias of `plain`.
+ */
+export type ImTextPart = {
+    type: 'plain' | 'text';
+    text: string;
+    [key: string]: unknown | string;
+};
+
+export type type16 = 'plain' | 'text';
 
 export type InstalledPlugin = {
     name: (string) | null;
@@ -450,7 +714,7 @@ export type MessagePart = {
     [key: string]: unknown | string;
 };
 
-export type type = 'text' | 'plain' | 'image' | 'file' | 'audio' | 'record' | 'video' | 'reply';
+export type type17 = 'text' | 'plain' | 'image' | 'file' | 'audio' | 'record' | 'video' | 'reply';
 
 export type ModelScopeSyncRequest = {
     access_token?: string;

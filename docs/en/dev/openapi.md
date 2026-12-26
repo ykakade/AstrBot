@@ -149,6 +149,78 @@ Notes:
 }
 ```
 
+### Rich Segments in IM Message API
+
+`POST /api/v1/im/messages` also accepts the segments below. `POST /api/v1/chat` does not.
+
+| type | Required Fields | Optional Fields | Platforms |
+| --- | --- | --- | --- |
+| `at` | `user_id` | `name` | OneBot v11, QQ Official, Discord, KOOK, Lark, LINE, Mattermost, Misskey, Satori, Slack, Telegram, WeCom AI Bot |
+| `at_all` | - | - | OneBot v11, QQ Official, Discord, KOOK, Lark, Mattermost |
+| `actionrow` | `buttons` | `fallback_text`, `action_timeout` | All; some platforms show text instead of buttons |
+| `json` | `data` | - | OneBot v11, KOOK, WebChat |
+| `node` | `user_id`, `content` | `name` | OneBot v11, Satori |
+| `nodes` | `nodes` | - | OneBot v11, Satori |
+| `face` | `id` | - | OneBot v11 |
+| `poke` | `id` | `poke_type` | OneBot v11 |
+| `share` | `url`, `title` | `content`, `image` | OneBot v11 |
+| `location` | `lat`, `lon` | `title`, `content` | OneBot v11 |
+| `music` | `music_type`, plus `id` or, for `custom`, `url`, `audio`, and `title` | `content`, `image` | OneBot v11 |
+| `contact` | `contact_type` (`qq` or `group`), `id` | - | OneBot v11 |
+| `rps`, `dice`, `shake` | - | - | OneBot v11 |
+
+Notes:
+
+- If a built-in platform cannot send a segment, the request fails with an error and nothing is sent. Segments for platform adapters installed as plugins are not checked.
+- For Telegram, put the username without `@` in the `name` field of `at`.
+- The `content` of a `node` accepts `plain`, `image`, `record`, `video`, `file`, `at`, `face`, and `json`.
+- `text` and `audio` are aliases of `plain` and `record`.
+
+```json
+{
+  "umo": "my_bot:GroupMessage:123456",
+  "message": [
+    { "type": "at", "user_id": "10001" },
+    { "type": "plain", "text": "Build failed" },
+    {
+      "type": "actionrow",
+      "buttons": [
+        {
+          "id": "log",
+          "label": "Open log",
+          "action": { "type": "url", "url": "https://ci.example.com/1" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+To send a merged forward message:
+
+```json
+{
+  "umo": "my_bot:GroupMessage:123456",
+  "message": [
+    {
+      "type": "nodes",
+      "nodes": [
+        {
+          "user_id": "10001",
+          "name": "CI",
+          "content": [{ "type": "plain", "text": "Step 1 passed" }]
+        },
+        {
+          "user_id": "10001",
+          "name": "CI",
+          "content": [{ "type": "plain", "text": "Step 2 failed" }]
+        }
+      ]
+    }
+  ]
+}
+```
+
 ## Example
 
 ```bash

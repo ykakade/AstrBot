@@ -8072,6 +8072,620 @@
         },
         "additionalProperties": true
       },
+      "ImMessagePart": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ImTextPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImMediaPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImReplyPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImButtonInteractionPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImAtPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImSignalPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImActionRowPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImJsonPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImNodePart"
+          },
+          {
+            "$ref": "#/components/schemas/ImNodesPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImFacePart"
+          },
+          {
+            "$ref": "#/components/schemas/ImPokePart"
+          },
+          {
+            "$ref": "#/components/schemas/ImSharePart"
+          },
+          {
+            "$ref": "#/components/schemas/ImLocationPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImMusicPart"
+          },
+          {
+            "$ref": "#/components/schemas/ImContactPart"
+          }
+        ]
+      },
+      "ImTextPart": {
+        "type": "object",
+        "description": "Text. `text` is an alias of `plain`.",
+        "required": [
+          "type",
+          "text"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "text"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImMediaPart": {
+        "type": "object",
+        "description": "Uploaded attachment. `audio` is an alias of `record`.",
+        "required": [
+          "type",
+          "attachment_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "record",
+              "audio",
+              "video",
+              "file"
+            ]
+          },
+          "attachment_id": {
+            "type": "string",
+            "description": "ID of an uploaded attachment."
+          },
+          "filename": {
+            "type": "string",
+            "description": "Display name of the file."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImReplyPart": {
+        "type": "object",
+        "description": "Quoted message. It cannot be the only part.",
+        "required": [
+          "type",
+          "message_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "reply"
+            ]
+          },
+          "message_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "selected_text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImButtonInteractionPart": {
+        "type": "object",
+        "required": [
+          "type",
+          "callback_data"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "button_interaction"
+            ]
+          },
+          "callback_data": {
+            "type": "string"
+          },
+          "source_message_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImAtPart": {
+        "type": "object",
+        "description": "Mention of one user.",
+        "required": [
+          "type",
+          "user_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "at"
+            ]
+          },
+          "user_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Name shown in the mention. Telegram needs the username here, without the leading @."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImSignalPart": {
+        "type": "object",
+        "description": "Part without fields. `rps`, `dice` and `shake` are OneBot v11 only.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "at_all",
+              "rps",
+              "dice",
+              "shake"
+            ]
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImActionRowPart": {
+        "type": "object",
+        "description": "Row of buttons.",
+        "required": [
+          "type",
+          "buttons"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "actionrow"
+            ]
+          },
+          "buttons": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ImButton"
+            }
+          },
+          "fallback_text": {
+            "type": "string",
+            "description": "Text shown by platforms that cannot render the buttons."
+          },
+          "action_timeout": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Seconds until callback buttons expire."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImJsonPart": {
+        "type": "object",
+        "description": "Native JSON card. OneBot v11, KOOK and WebChat only.",
+        "required": [
+          "type",
+          "data"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "json"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Card payload in the format of the target platform."
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImNodePart": {
+        "type": "object",
+        "description": "One forwarded message. OneBot v11 and Satori only.",
+        "required": [
+          "type",
+          "user_id",
+          "content"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "node"
+            ]
+          },
+          "user_id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "content": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Accepts text, media, at, face and json parts.",
+            "items": {
+              "$ref": "#/components/schemas/ImMessagePart"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImNodesPart": {
+        "type": "object",
+        "description": "Merged forward of several messages. OneBot v11 and Satori only.",
+        "required": [
+          "type",
+          "nodes"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "nodes"
+            ]
+          },
+          "nodes": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Forwarded messages. `type` may be omitted here.",
+            "items": {
+              "type": "object",
+              "required": [
+                "user_id",
+                "content"
+              ],
+              "properties": {
+                "user_id": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/components/schemas/ImMessagePart"
+                  }
+                }
+              },
+              "additionalProperties": true
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImFacePart": {
+        "type": "object",
+        "description": "QQ emoji. OneBot v11 only.",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "face"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImPokePart": {
+        "type": "object",
+        "description": "OneBot v11 only.",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "poke"
+            ]
+          },
+          "id": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "description": "User to poke."
+          },
+          "poke_type": {
+            "type": "string",
+            "default": "126"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImSharePart": {
+        "type": "object",
+        "description": "Link card. OneBot v11 only.",
+        "required": [
+          "type",
+          "url",
+          "title"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "share"
+            ]
+          },
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImLocationPart": {
+        "type": "object",
+        "description": "OneBot v11 only.",
+        "required": [
+          "type",
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "location"
+            ]
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImMusicPart": {
+        "type": "object",
+        "description": "OneBot v11 only.",
+        "required": [
+          "type",
+          "music_type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "music"
+            ]
+          },
+          "music_type": {
+            "type": "string",
+            "enum": [
+              "qq",
+              "163",
+              "xm",
+              "custom"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "description": "Song ID. Required unless `music_type` is `custom`."
+          },
+          "url": {
+            "type": "string",
+            "description": "Required when `music_type` is `custom`."
+          },
+          "audio": {
+            "type": "string",
+            "description": "Required when `music_type` is `custom`."
+          },
+          "title": {
+            "type": "string",
+            "description": "Required when `music_type` is `custom`."
+          },
+          "content": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImContactPart": {
+        "type": "object",
+        "description": "Recommended friend or group. OneBot v11 only.",
+        "required": [
+          "type",
+          "contact_type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "contact"
+            ]
+          },
+          "contact_type": {
+            "type": "string",
+            "enum": [
+              "qq",
+              "group"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": true
+      },
+      "ImButton": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "action"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "action": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "callback"
+                  },
+                  "data": {
+                    "description": "JSON value passed to the plugin that handles the click."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "url"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "url"
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "default",
+              "primary",
+              "success",
+              "danger"
+            ],
+            "default": "default"
+          }
+        }
+      },
       "ImMessageRequest": {
         "type": "object",
         "required": [
@@ -8090,7 +8704,7 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/MessagePart"
+                  "$ref": "#/components/schemas/ImMessagePart"
                 }
               }
             ]

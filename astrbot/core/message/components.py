@@ -653,11 +653,19 @@ class Share(BaseMessageComponent):
 
 class Contact(BaseMessageComponent):  # TODO
     type: ComponentType = ComponentType.Contact
-    _type: str  # type 字段冲突
+    _type: str = PrivateAttr(default="")  # type 字段冲突
     id: int | None = 0
 
-    def __init__(self, **_) -> None:
+    def __init__(self, _type: str = "", **_) -> None:
         super().__init__(**_)
+        self._type = _type
+
+    def toDict(self) -> dict:
+        """Serialize the contact with its OneBot subtype."""
+        result = super().toDict()
+        if self._type:
+            result["data"]["type"] = self._type
+        return result
 
 
 class Location(BaseMessageComponent):  # TODO
@@ -673,7 +681,7 @@ class Location(BaseMessageComponent):  # TODO
 
 class Music(BaseMessageComponent):
     type: ComponentType = ComponentType.Music
-    _type: str
+    _type: str = PrivateAttr(default="")
     id: int | None = 0
     url: str | None = ""
     audio: str | None = ""
@@ -681,11 +689,16 @@ class Music(BaseMessageComponent):
     content: str | None = ""
     image: str | None = ""
 
-    def __init__(self, **_) -> None:
-        # for k in _.keys():
-        #     if k == "_type" and _[k] not in ["qq", "163", "xm", "custom"]:
-        #         logger.warn(f"Protocol: {k}={_[k]} doesn't match values")
+    def __init__(self, _type: str = "", **_) -> None:
         super().__init__(**_)
+        self._type = _type
+
+    def toDict(self) -> dict:
+        """Serialize the music card with its OneBot subtype."""
+        result = super().toDict()
+        if self._type:
+            result["data"]["type"] = self._type
+        return result
 
 
 class Image(BaseMessageComponent):
@@ -809,7 +822,7 @@ class Reply(BaseMessageComponent):
 
 class Poke(BaseMessageComponent):
     type: ComponentType = ComponentType.Poke
-    _type: str | int = "126"
+    _type: str = PrivateAttr(default="126")
     id: int | str | None = 0
     qq: int | str | None = 0  # deprecated: legacy field, kept for compatibility
 
@@ -820,7 +833,8 @@ class Poke(BaseMessageComponent):
             poke_type = legacy_type
         if poke_type in (None, "", "poke", "Poke"):
             poke_type = "126"
-        super().__init__(_type=str(poke_type), **_)
+        super().__init__(**_)
+        self._type = str(poke_type)
 
     def target_id(self) -> str | None:
         """Return normalized target id, compatible with old `qq` field."""

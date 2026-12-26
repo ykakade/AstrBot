@@ -150,6 +150,78 @@ X-API-Key: abk_xxx
 }
 ```
 
+### IM 消息 API 的富消息段
+
+`POST /api/v1/im/messages` 还支持以下消息段，`POST /api/v1/chat` 不支持。
+
+| type | 必填字段 | 可选字段 | 支持平台 |
+| --- | --- | --- | --- |
+| `at` | `user_id` | `name` | OneBot v11、QQ 官方机器人、Discord、KOOK、飞书、LINE、Mattermost、Misskey、Satori、Slack、Telegram、企业微信智能机器人 |
+| `at_all` | - | - | OneBot v11、QQ 官方机器人、Discord、KOOK、飞书、Mattermost |
+| `actionrow` | `buttons` | `fallback_text`, `action_timeout` | 全部；部分平台以文本代替按钮 |
+| `json` | `data` | - | OneBot v11、KOOK、WebChat |
+| `node` | `user_id`, `content` | `name` | OneBot v11、Satori |
+| `nodes` | `nodes` | - | OneBot v11、Satori |
+| `face` | `id` | - | OneBot v11 |
+| `poke` | `id` | `poke_type` | OneBot v11 |
+| `share` | `url`, `title` | `content`, `image` | OneBot v11 |
+| `location` | `lat`, `lon` | `title`, `content` | OneBot v11 |
+| `music` | `music_type`，以及 `id`；`custom` 类型则需 `url`、`audio`、`title` | `content`, `image` | OneBot v11 |
+| `contact` | `contact_type` （`qq` 或 `group`）、`id` | - | OneBot v11 |
+| `rps`, `dice`, `shake` | - | - | OneBot v11 |
+
+说明：
+
+- 如果内置平台无法发送某个消息段，请求会返回错误，且不会发送任何内容。通过插件安装的平台适配器不做此检查。
+- 在 Telegram 上，请将不带 `@` 的用户名填入 `at` 的 `name` 字段。
+- `node` 的 `content` 支持 `plain`、`image`、`record`、`video`、`file`、`at`、`face` 和 `json`。
+- `text` 和 `audio` 分别是 `plain` 和 `record` 的别名。
+
+```json
+{
+  "umo": "my_bot:GroupMessage:123456",
+  "message": [
+    { "type": "at", "user_id": "10001" },
+    { "type": "plain", "text": "构建失败" },
+    {
+      "type": "actionrow",
+      "buttons": [
+        {
+          "id": "log",
+          "label": "查看日志",
+          "action": { "type": "url", "url": "https://ci.example.com/1" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+发送合并转发消息：
+
+```json
+{
+  "umo": "my_bot:GroupMessage:123456",
+  "message": [
+    {
+      "type": "nodes",
+      "nodes": [
+        {
+          "user_id": "10001",
+          "name": "CI",
+          "content": [{ "type": "plain", "text": "步骤 1 通过" }]
+        },
+        {
+          "user_id": "10001",
+          "name": "CI",
+          "content": [{ "type": "plain", "text": "步骤 2 失败" }]
+        }
+      ]
+    }
+  ]
+}
+```
+
 ## 示例
 
 ```bash

@@ -411,26 +411,6 @@ async def build_webchat_message_parts(
     return message_parts
 
 
-async def build_message_chain_from_payload(
-    message_payload: str | list,
-    *,
-    get_attachment_by_id: AttachmentGetter,
-    strict: bool = True,
-) -> MessageChain:
-    message_parts = await build_webchat_message_parts(
-        message_payload,
-        get_attachment_by_id=get_attachment_by_id,
-        strict=strict,
-    )
-    components, _, has_content = await parse_webchat_message_parts(
-        message_parts,
-        strict=strict,
-    )
-    if strict and (not components or not has_content):
-        raise ValueError("Message content is empty (reply only is not allowed)")
-    return MessageChain(chain=components)
-
-
 async def create_attachment_part_from_existing_file(
     filename: str,
     *,

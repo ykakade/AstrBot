@@ -323,9 +323,9 @@ class SatoriPlatformEvent(AstrMessageEvent):
 
             if isinstance(component, At):
                 if component.qq:
-                    return f'<at id="{component.qq}"/>'
+                    return f'<at id="{html.escape(str(component.qq))}"/>'
                 if component.name:
-                    return f'<at name="{component.name}"/>'
+                    return f'<at name="{html.escape(str(component.name))}"/>'
 
             elif isinstance(component, Image):
                 try:
@@ -446,9 +446,9 @@ class SatoriPlatformEvent(AstrMessageEvent):
             # 构建 Satori 格式的转发节点
             author_attrs = []
             if node.uin:
-                author_attrs.append(f'id="{node.uin}"')
+                author_attrs.append(f'id="{html.escape(str(node.uin))}"')
             if node.name:
-                author_attrs.append(f'name="{node.name}"')
+                author_attrs.append(f'name="{html.escape(str(node.name))}"')
 
             author_attr_str = " ".join(author_attrs)
 
@@ -472,9 +472,9 @@ class SatoriPlatformEvent(AstrMessageEvent):
 
             if isinstance(component, At):
                 if component.qq:
-                    return f'<at id="{component.qq}"/>'
+                    return f'<at id="{html.escape(str(component.qq))}"/>'
                 if component.name:
-                    return f'<at name="{component.name}"/>'
+                    return f'<at name="{html.escape(str(component.name))}"/>'
 
             elif isinstance(component, Image):
                 try:
@@ -595,9 +595,9 @@ class SatoriPlatformEvent(AstrMessageEvent):
 
             author_attrs = []
             if node.uin:
-                author_attrs.append(f'id="{node.uin}"')
+                author_attrs.append(f'id="{html.escape(str(node.uin))}"')
             if node.name:
-                author_attrs.append(f'name="{node.name}"')
+                author_attrs.append(f'name="{html.escape(str(node.name))}"')
 
             author_attr_str = " ".join(author_attrs)
 

@@ -4654,6 +4654,28 @@ async def test_v1_im_routes_use_im_scope_and_running_platform(
     assert str(session) == "webchat-main:FriendMessage:test-session"
     assert message_chain.chain[0].text == "hello"
 
+    rich_response = await asgi_client.post(
+        "/api/v1/im/messages",
+        json={
+            "umo": "webchat-main:FriendMessage:test-session",
+            "message": [{"type": "at", "user_id": "10001"}],
+        },
+        headers={"X-API-Key": raw_key},
+    )
+    invalid_response = await asgi_client.post(
+        "/api/v1/im/messages",
+        json={
+            "umo": "webchat-main:FriendMessage:test-session",
+            "message": [{"type": "at"}],
+        },
+        headers={"X-API-Key": raw_key},
+    )
+
+    assert rich_response.status_code == 200
+    assert invalid_response.json()["message"] == "invalid at part: missing user_id"
+    assert len(sent_messages) == 2
+    assert sent_messages[1][1].chain[0].qq == "10001"
+
 
 @pytest.mark.asyncio
 async def test_v1_platform_webhook_is_public_route(
