@@ -181,7 +181,7 @@ Backups under `Maintenance` include session aliases, model usage statistics, Ope
 
 ## Plugins
 
-Select `Extensions` in the sidebar. The top tabs are `Plugins`, `Skills`, `MCP Servers`, and `Handlers`. Within `Plugins`, switch between `Installed` and `AstrBot Plugin Market` to view local and market plugins.
+Select `Extensions` in the sidebar. The top tabs are `Plugins`, `Bundles`, `Skills`, `MCP Servers`, and `Handlers`. Within `Plugins`, switch between `Installed` and `AstrBot Plugin Market` to view local and market plugins.
 
 In **Installed**, use the pin and switch at the top right of each card to pin or toggle the plugin. The installed version appears at the bottom. Click the card and select **Info** to see the category, tags, supported platforms, and AstrBot version requirements supplied by the plugin.
 

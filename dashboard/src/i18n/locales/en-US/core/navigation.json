@@ -23,6 +23,7 @@
   "extension": "Extensions",
   "extensionTabs": {
     "installed": "Plugins",
+    "bundles": "Bundles",
     "market": "Plugin Market",
     "mcp": "MCP Servers",
     "skills": "Skills",

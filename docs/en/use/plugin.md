@@ -39,7 +39,7 @@ In the AstrBot WebUI, select **Extensions** in the sidebar, open the **Plugins**
 - **Installed**: manage plugins installed in this AstrBot instance.
 - **AstrBot Plugin Market**: browse, search for, and install plugins.
 
-The same workspace has **Skills**, **MCP Servers**, and **Handlers** tabs for skills, MCP servers, and registered commands, tools, and other handlers.
+The same workspace has **Bundles**, **Skills**, **MCP Servers**, and **Handlers** tabs for [plugin bundles](#plugin-bundles), skills, MCP servers, and registered commands, tools, and other handlers.
 
 ### 2. Choose a suitable plugin
 
@@ -115,6 +115,73 @@ Use the code repository URL, rather than a tutorial, a WebUI address, or an arbi
 3. Check that it loads, then configure and use it as documented.
 
 The archive must contain a complete AstrBot plugin. A standalone Python file, MCP configuration, or Skills archive is not a plugin installation package. Installing from a file also does not guarantee offline operation: installing dependencies or accessing external services may still require network access.
+
+## Plugin bundles {#plugin-bundles}
+
+A bundle installs a group of plugins and applies matching settings in one step. Open **Extensions → Bundles**, enter the HTTPS address of a bundle manifest or pick a bundle from a source you added under **Manage Bundle Sources**, then click **Preview**.
+
+The preview lists the plugins to install or update and each setting that will change, with its old and new value. Nothing changes until you click **Install Bundle**. If the manifest changes in the meantime, preview it again.
+
+- Only the settings written in the manifest change. Your other settings stay as they are.
+- An installed plugin is kept when its version meets the requirement. A same-name plugin from another repository is never replaced.
+- If a required plugin fails, plugins newly installed by this attempt are removed and settings are restored. Plugins that were already updated stay updated.
+- If an optional plugin fails, the rest of the bundle is still installed.
+
+To undo a bundle, click **Delete** on its card. Settings return to their previous values, except those edited after installation. You can also delete the plugins the bundle installed, unless another bundle uses them.
+
+### Write a bundle manifest
+
+A manifest is a JSON file of up to 1 MB:
+
+```json
+{
+  "schema_version": 1,
+  "id": "owner/astrbot_bundle_humanoid_kit",
+  "display_name": "Humanoid Kit",
+  "version": "1.0.0",
+  "plugins": [
+    {
+      "name": "astrbot_plugin_example",
+      "repo": "https://github.com/owner/astrbot_plugin_example",
+      "version": ">=1.2,<2",
+      "config": { "limit": 5, "window": { "start": 9 } }
+    },
+    {
+      "name": "astrbot_plugin_stickers",
+      "market_plugin_id": "owner/astrbot_plugin_stickers",
+      "required": false
+    }
+  ]
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `id` | `owner/astrbot_bundle_<name>`. Installing a manifest with the same ID again updates the bundle. |
+| `plugins[].name` | The `name` in the plugin's `metadata.yaml`. |
+| `plugins[].repo` | The plugin's Git repository. Use either this or `market_plugin_id`. |
+| `plugins[].market_plugin_id` | The plugin's ID in the default plugin source, or in the source given by `registry_url`. |
+| `plugins[].version` | Optional PEP 440 version range. |
+| `plugins[].required` | Whether the bundle needs this plugin. Defaults to `true`. |
+| `plugins[].config` | Settings to change. Lists are replaced as a whole. File settings are not supported. |
+
+Plugins are installed in order, so list a plugin's dependencies first. Do not put API keys or other credentials in a manifest.
+
+A bundle source is a JSON file that lists manifests. A relative `url` is resolved against the address of the source:
+
+```json
+{
+  "schema_version": 1,
+  "bundles": [
+    {
+      "id": "owner/astrbot_bundle_humanoid_kit",
+      "display_name": "Humanoid Kit",
+      "version": "1.0.0",
+      "url": "humanoid_kit.json"
+    }
+  ]
+}
+```
 
 ## Configuration and management
 

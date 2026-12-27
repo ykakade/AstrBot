@@ -671,6 +671,26 @@ class PluginSourceRequest(OpenModel):
     sources: list[Any] | None = None
 
 
+class PluginBundlePreviewRequest(OpenModel):
+    url: str
+    proxy: str | None = None
+
+
+class PluginBundleInstallRequest(PluginBundlePreviewRequest):
+    digest: str
+    """Manifest digest returned by the preview the user confirmed."""
+
+
+class PluginBundleUninstallRequest(OpenModel):
+    bundle_id: str
+    remove_plugins: bool = False
+
+
+class PluginBundleSourceRequest(OpenModel):
+    url: str
+    name: str | None = None
+
+
 class PluginUninstallRequest(OpenModel):
     delete_config: bool | None = None
     delete_data: bool | None = None

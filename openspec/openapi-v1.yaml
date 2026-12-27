@@ -77,6 +77,7 @@ tags:
   - name: IM
   - name: Files
   - name: Plugins
+  - name: Plugin Bundles
   - name: Plugin Sources
   - name: Plugin Views
   - name: Commands
@@ -2765,6 +2766,117 @@ paths:
       x-astrbot-scope: plugin
       parameters:
         - name: source_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundles:
+    get:
+      tags: [Plugin Bundles]
+      summary: List installed plugin bundles
+      operationId: listPluginBundles
+      x-astrbot-scope: plugin
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundles/market:
+    get:
+      tags: [Plugin Bundles]
+      summary: List bundles offered by all bundle sources
+      operationId: listPluginBundleMarket
+      x-astrbot-scope: plugin
+      parameters:
+        - name: proxy
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundles/preview:
+    post:
+      tags: [Plugin Bundles]
+      summary: Preview the plugins and settings a bundle would change
+      operationId: previewPluginBundle
+      x-astrbot-scope: plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginBundlePreviewRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundles/install:
+    post:
+      tags: [Plugin Bundles]
+      summary: Install a previewed plugin bundle
+      operationId: installPluginBundle
+      x-astrbot-scope: plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginBundleInstallRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundles/uninstall:
+    post:
+      tags: [Plugin Bundles]
+      summary: Restore the settings a bundle changed and optionally remove its plugins
+      operationId: uninstallPluginBundle
+      x-astrbot-scope: plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginBundleUninstallRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
+  /api/v1/plugin-bundle-sources:
+    get:
+      tags: [Plugin Bundles]
+      summary: List plugin bundle sources
+      operationId: listPluginBundleSources
+      x-astrbot-scope: plugin
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+    post:
+      tags: [Plugin Bundles]
+      summary: Add a plugin bundle source
+      operationId: addPluginBundleSource
+      x-astrbot-scope: plugin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PluginBundleSourceRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+    delete:
+      tags: [Plugin Bundles]
+      summary: Delete a plugin bundle source
+      operationId: removePluginBundleSource
+      x-astrbot-scope: plugin
+      parameters:
+        - name: url
           in: query
           required: true
           schema:
@@ -6780,6 +6892,50 @@ components:
           type: string
           format: uri
       additionalProperties: false
+
+    PluginBundlePreviewRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+        proxy:
+          type: string
+
+    PluginBundleInstallRequest:
+      type: object
+      required: [url, digest]
+      properties:
+        url:
+          type: string
+          format: uri
+        proxy:
+          type: string
+        digest:
+          type: string
+          description: Manifest digest returned by the confirmed preview.
+
+    PluginBundleUninstallRequest:
+      type: object
+      required: [bundle_id]
+      properties:
+        bundle_id:
+          type: string
+        remove_plugins:
+          type: boolean
+          default: false
+          description: Also uninstall plugins this bundle installed that no other bundle uses.
+
+    PluginBundleSourceRequest:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+        name:
+          type: string
 
     CommandPatchRequest:
       type: object

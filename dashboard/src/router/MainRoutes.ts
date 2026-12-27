@@ -65,6 +65,12 @@ const MainRoutes = {
           meta: { extensionTab: 'installed', pluginView: 'market' }
         },
         {
+          name: 'ExtensionBundles',
+          path: 'bundles',
+          component: () => import('@/views/extension/PluginBundlesPage.vue'),
+          meta: { extensionTab: 'bundles' }
+        },
+        {
           name: 'ExtensionMcp',
           path: 'mcp',
           component: () => import('@/views/extension/McpServersPage.vue'),

@@ -46,6 +46,10 @@ import {
   type PluginVersionSupportRequest,
   type PluginValidateRepoRequest,
   type PluginConfigFileDeleteRequest,
+  type PluginBundleInstallRequest,
+  type PluginBundlePreviewRequest,
+  type PluginBundleSourceRequest,
+  type PluginBundleUninstallRequest,
   type PluginSourceRequest,
   type ProviderConfigRequest,
   type PypiIndexTestRequest,
@@ -1448,6 +1452,33 @@ export const pluginApi = {
         query: { plugin_id: pluginId, page_name: pageName },
       }) as any,
     );
+  },
+};
+
+export const pluginBundleApi = {
+  list() {
+    return typed<any>(openApiV1.listPluginBundles());
+  },
+  market(proxy?: string) {
+    return typed<any>(openApiV1.listPluginBundleMarket({ query: { proxy } }));
+  },
+  preview(body: PluginBundlePreviewRequest) {
+    return typed<any>(openApiV1.previewPluginBundle({ body }));
+  },
+  install(body: PluginBundleInstallRequest) {
+    return typed<any>(openApiV1.installPluginBundle({ body }));
+  },
+  uninstall(body: PluginBundleUninstallRequest) {
+    return typed<any>(openApiV1.uninstallPluginBundle({ body }));
+  },
+  sources() {
+    return typed<any>(openApiV1.listPluginBundleSources());
+  },
+  addSource(body: PluginBundleSourceRequest) {
+    return typed<any>(openApiV1.addPluginBundleSource({ body }));
+  },
+  removeSource(url: string) {
+    return typed<any>(openApiV1.removePluginBundleSource({ query: { url } }));
   },
 };
 

@@ -509,5 +509,36 @@
   },
   "pluginChangelog": {
     "menuTitle": "変更履歴を表示"
+  },
+  "bundles": {
+    "title": "プラグインセット",
+    "description": "複数のプラグインと設定をまとめてインストールします。",
+    "manageSources": "セットのソースを管理",
+    "manifestUrl": "マニフェストの URL",
+    "preview": "プレビュー",
+    "checkAgain": "再プレビュー",
+    "installedTitle": "インストール済み",
+    "marketTitle": "利用可能なセット",
+    "empty": "セットが見つかりません。ソースを追加するか、マニフェストの URL を入力してください。",
+    "trustWarning": "プラグインはこのマシンでコードを実行します。信頼できるソースのセットだけをインストールしてください。",
+    "notInstallable": "必須プラグインをインストールできません。詳細は以下を確認してください。",
+    "optional": "任意",
+    "ignored": "このプラグインが対応していない設定：{keys}",
+    "actions": {
+      "install": "インストール",
+      "update": "更新",
+      "keep": "インストール済み",
+      "blocked": "利用不可"
+    },
+    "confirmInstall": "セットをインストール",
+    "installed": "セットをインストールしました",
+    "uninstallTitle": "セットを削除",
+    "uninstallHint": "このセットが変更した設定は元の値に戻ります。その後に編集した設定は保持されます。",
+    "removePlugins": "このセットでインストールし、他のセットが使用していないプラグインも削除する",
+    "uninstalled": "セットを削除しました",
+    "sourceUrl": "ソースの URL",
+    "sourceName": "ソース名（任意）",
+    "removeSourceConfirm": "セットのソース {name} を削除しますか？",
+    "failed": "操作に失敗しました"
   }
 }

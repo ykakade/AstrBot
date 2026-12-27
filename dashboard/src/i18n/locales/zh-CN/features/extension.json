@@ -509,5 +509,36 @@
   },
   "pluginChangelog": {
     "menuTitle": "查看更新日志"
+  },
+  "bundles": {
+    "title": "插件套装",
+    "description": "一次安装一组插件，并应用配套的配置。",
+    "manageSources": "管理套装源",
+    "manifestUrl": "套装清单地址",
+    "preview": "预览",
+    "checkAgain": "重新预览",
+    "installedTitle": "已安装",
+    "marketTitle": "可用套装",
+    "empty": "没有找到套装。请添加套装源，或输入清单地址。",
+    "trustWarning": "插件会在本机运行代码，请只安装来源可信的套装。",
+    "notInstallable": "有必需插件无法安装，详情见下方。",
+    "optional": "可选",
+    "ignored": "该插件不支持的配置项：{keys}",
+    "actions": {
+      "install": "安装",
+      "update": "更新",
+      "keep": "已安装",
+      "blocked": "无法安装"
+    },
+    "confirmInstall": "安装套装",
+    "installed": "套装安装成功",
+    "uninstallTitle": "删除套装",
+    "uninstallHint": "此套装改动的配置会恢复为原来的值，你之后修改过的配置会保留。",
+    "removePlugins": "同时删除由此套装安装且没有其他套装使用的插件",
+    "uninstalled": "套装已删除",
+    "sourceUrl": "套装源地址",
+    "sourceName": "套装源名称（可选）",
+    "removeSourceConfirm": "确定删除套装源 {name} 吗？",
+    "failed": "操作失败"
   }
 }

@@ -17,6 +17,7 @@
   "extension": "プラグイン",
   "extensionTabs": {
     "installed": "プラグイン",
+    "bundles": "プラグインセット",
     "market": "プラグインマーケット",
     "mcp": "MCP",
     "skills": "スキル",

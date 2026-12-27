@@ -229,6 +229,14 @@ Manage plugins, plugin configuration, plugin sources, and marketplace data.
 
 | Method | Endpoint | Conditional sensitive sub-scope |
 | --- | --- | --- |
+| `GET` | `/api/v1/plugin-bundle-sources` | — |
+| `POST` | `/api/v1/plugin-bundle-sources` | — |
+| `DELETE` | `/api/v1/plugin-bundle-sources` | — |
+| `GET` | `/api/v1/plugin-bundles` | — |
+| `POST` | `/api/v1/plugin-bundles/install` | — |
+| `GET` | `/api/v1/plugin-bundles/market` | — |
+| `POST` | `/api/v1/plugin-bundles/preview` | — |
+| `POST` | `/api/v1/plugin-bundles/uninstall` | — |
 | `GET` | `/api/v1/plugin-sources` | — |
 | `POST` | `/api/v1/plugin-sources` | — |
 | `PUT` | `/api/v1/plugin-sources` | — |

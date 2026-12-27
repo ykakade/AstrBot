@@ -39,7 +39,7 @@ AstrBot 负责接收消息、连接模型、管理对话等基础工作；插件
 - **已安装**：管理已经安装到当前 AstrBot 的插件。
 - **插件市场**：浏览、搜索和安装插件。
 
-同一工作区顶部还有 **技能**、**MCP** 和 **管理行为** 标签，分别用于管理 Skills、MCP 服务以及插件注册的指令、工具等行为。
+同一工作区顶部还有 **插件套装**、**技能**、**MCP** 和 **管理行为** 标签，分别用于管理[插件套装](#plugin-bundles)、Skills、MCP 服务以及插件注册的指令、工具等行为。
 
 ### 2. 找到合适的插件
 
@@ -115,6 +115,73 @@ AstrBot 负责接收消息、连接模型、管理对话等基础工作；插件
 3. 完成后检查加载状态，按插件说明配置和使用。
 
 安装包需要包含完整的 AstrBot 插件文件。单独的 Python 文件、MCP 配置或 Skills 压缩包不能当作插件安装包使用。通过文件安装也不代表离线可用：安装依赖或访问外部服务时仍可能需要网络。
+
+## 插件套装 {#plugin-bundles}
+
+插件套装可以一次安装一组插件，并应用配套的配置。打开 **插件 → 插件套装**，输入套装清单的 HTTPS 地址，或从 **管理套装源** 中添加的来源里选择一个套装，然后点击 **预览**。
+
+预览会列出将安装或更新的插件，以及每个配置项的旧值和新值。点击 **安装套装** 之前不会做任何改动。如果清单在此期间发生变化，需要重新预览。
+
+- 只改动清单中写明的配置项，其他配置保持不变。
+- 已安装的插件只要版本满足要求就会保留。来自其他仓库的同名插件不会被覆盖。
+- 必需插件失败时，会卸载本次新装的插件并恢复配置；已经完成更新的插件会保留新版本。
+- 可选插件失败时，套装的其余部分仍会安装。
+
+需要撤销时，在套装卡片上点击 **删除**。配置会恢复为原来的值，安装后又修改过的配置除外。你还可以同时删除由该套装安装、且没有其他套装使用的插件。
+
+### 编写套装清单
+
+清单是一个不超过 1MB 的 JSON 文件：
+
+```json
+{
+  "schema_version": 1,
+  "id": "owner/astrbot_bundle_humanoid_kit",
+  "display_name": "Humanoid Kit",
+  "version": "1.0.0",
+  "plugins": [
+    {
+      "name": "astrbot_plugin_example",
+      "repo": "https://github.com/owner/astrbot_plugin_example",
+      "version": ">=1.2,<2",
+      "config": { "limit": 5, "window": { "start": 9 } }
+    },
+    {
+      "name": "astrbot_plugin_stickers",
+      "market_plugin_id": "owner/astrbot_plugin_stickers",
+      "required": false
+    }
+  ]
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 格式为 `owner/astrbot_bundle_<name>`。再次安装相同 ID 的清单会更新该套装。 |
+| `plugins[].name` | 插件 `metadata.yaml` 中的 `name`。 |
+| `plugins[].repo` | 插件的 Git 仓库地址，与 `market_plugin_id` 二选一。 |
+| `plugins[].market_plugin_id` | 插件在默认插件源中的 ID；填写 `registry_url` 时则为该插件源中的 ID。 |
+| `plugins[].version` | 可选，PEP 440 版本范围。 |
+| `plugins[].required` | 套装是否必须包含此插件，默认为 `true`。 |
+| `plugins[].config` | 要改动的配置项。列表会整体替换，不支持文件类型的配置项。 |
+
+插件按顺序安装，请把被依赖的插件写在前面。不要在清单中写入 API Key 等凭据。
+
+套装源是一个列出清单的 JSON 文件，其中相对的 `url` 以套装源地址为基准：
+
+```json
+{
+  "schema_version": 1,
+  "bundles": [
+    {
+      "id": "owner/astrbot_bundle_humanoid_kit",
+      "display_name": "Humanoid Kit",
+      "version": "1.0.0",
+      "url": "humanoid_kit.json"
+    }
+  ]
+}
+```
 
 ## 配置与管理
 

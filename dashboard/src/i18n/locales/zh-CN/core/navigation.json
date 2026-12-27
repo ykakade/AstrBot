@@ -17,6 +17,7 @@
   "extension": "插件",
   "extensionTabs": {
     "installed": "插件",
+    "bundles": "插件套装",
     "market": "插件市场",
     "mcp": "MCP",
     "skills": "技能",

@@ -580,6 +580,33 @@ export type PluginBatchUpdateRequest = {
     [key: string]: unknown | string | boolean;
 };
 
+export type PluginBundleInstallRequest = {
+    url: string;
+    proxy?: string;
+    /**
+     * Manifest digest returned by the confirmed preview.
+     */
+    digest: string;
+};
+
+export type PluginBundlePreviewRequest = {
+    url: string;
+    proxy?: string;
+};
+
+export type PluginBundleSourceRequest = {
+    url: string;
+    name?: string;
+};
+
+export type PluginBundleUninstallRequest = {
+    bundle_id: string;
+    /**
+     * Also uninstall plugins this bundle installed that no other bundle uses.
+     */
+    remove_plugins?: boolean;
+};
+
 export type PluginConfigFileDeleteRequest = {
     path: string;
 };
@@ -2456,6 +2483,66 @@ export type DeletePluginSourceByIdData = {
 export type DeletePluginSourceByIdResponse = (SuccessEnvelope);
 
 export type DeletePluginSourceByIdError = unknown;
+
+export type ListPluginBundlesResponse = (SuccessEnvelope);
+
+export type ListPluginBundlesError = unknown;
+
+export type ListPluginBundleMarketData = {
+    query?: {
+        proxy?: string;
+    };
+};
+
+export type ListPluginBundleMarketResponse = (SuccessEnvelope);
+
+export type ListPluginBundleMarketError = unknown;
+
+export type PreviewPluginBundleData = {
+    body: PluginBundlePreviewRequest;
+};
+
+export type PreviewPluginBundleResponse = (SuccessEnvelope);
+
+export type PreviewPluginBundleError = unknown;
+
+export type InstallPluginBundleData = {
+    body: PluginBundleInstallRequest;
+};
+
+export type InstallPluginBundleResponse = (SuccessEnvelope);
+
+export type InstallPluginBundleError = unknown;
+
+export type UninstallPluginBundleData = {
+    body: PluginBundleUninstallRequest;
+};
+
+export type UninstallPluginBundleResponse = (SuccessEnvelope);
+
+export type UninstallPluginBundleError = unknown;
+
+export type ListPluginBundleSourcesResponse = (SuccessEnvelope);
+
+export type ListPluginBundleSourcesError = unknown;
+
+export type AddPluginBundleSourceData = {
+    body: PluginBundleSourceRequest;
+};
+
+export type AddPluginBundleSourceResponse = (SuccessEnvelope);
+
+export type AddPluginBundleSourceError = unknown;
+
+export type RemovePluginBundleSourceData = {
+    query: {
+        url: string;
+    };
+};
+
+export type RemovePluginBundleSourceResponse = (SuccessEnvelope);
+
+export type RemovePluginBundleSourceError = unknown;
 
 export type ListPluginViewsByIdData = {
     query: {

@@ -509,5 +509,36 @@
   },
   "pluginChangelog": {
     "menuTitle": "View Changelog"
+  },
+  "bundles": {
+    "title": "Plugin Bundles",
+    "description": "Install a group of plugins together with their settings.",
+    "manageSources": "Manage Bundle Sources",
+    "manifestUrl": "Bundle manifest URL",
+    "preview": "Preview",
+    "checkAgain": "Preview Again",
+    "installedTitle": "Installed",
+    "marketTitle": "Available Bundles",
+    "empty": "No bundles found. Add a bundle source or enter a manifest URL.",
+    "trustWarning": "Plugins run code on this machine. Only install bundles from sources you trust.",
+    "notInstallable": "A required plugin cannot be installed. See the details below.",
+    "optional": "Optional",
+    "ignored": "Settings this plugin does not accept: {keys}",
+    "actions": {
+      "install": "Install",
+      "update": "Update",
+      "keep": "Already installed",
+      "blocked": "Unavailable"
+    },
+    "confirmInstall": "Install Bundle",
+    "installed": "Bundle installed",
+    "uninstallTitle": "Delete Bundle",
+    "uninstallHint": "Settings changed by this bundle return to their previous values. Settings you edited afterwards are kept.",
+    "removePlugins": "Also delete plugins installed by this bundle that no other bundle uses",
+    "uninstalled": "Bundle deleted",
+    "sourceUrl": "Source URL",
+    "sourceName": "Source name (optional)",
+    "removeSourceConfirm": "Delete the bundle source {name}?",
+    "failed": "Operation failed"
   }
 }

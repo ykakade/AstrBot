@@ -36,6 +36,7 @@ from astrbot.dashboard.services.log_service import LogService
 from astrbot.dashboard.services.open_api_service import OpenApiService
 from astrbot.dashboard.services.persona_service import PersonaService
 from astrbot.dashboard.services.platform_service import PlatformService
+from astrbot.dashboard.services.plugin_bundle_service import PluginBundleService
 from astrbot.dashboard.services.plugin_page_service import PluginPageService
 from astrbot.dashboard.services.plugin_service import PluginService
 from astrbot.dashboard.services.session_management_service import (
@@ -111,10 +112,14 @@ def create_dashboard_asgi_app(
         dashboard_static_folder=static_folder,
     )
     chat_service = ChatService(db, core_lifecycle)
+    config_files = ConfigFileService(core_lifecycle)
+    plugins = PluginService(
+        core_lifecycle, core_lifecycle.plugin_manager, demo_mode=demo_mode
+    )
     app.state.services = SimpleNamespace(
         config_profiles=ConfigProfileService(core_lifecycle, db, runtime=stats.runtime),
         config_display=ConfigDisplayService(core_lifecycle),
-        config_files=ConfigFileService(core_lifecycle),
+        config_files=config_files,
         config_routes=ConfigRoutingService(core_lifecycle),
         api_keys=ApiKeyService(db),
         auth=AuthService(db, core_lifecycle.astrbot_config, demo_mode=demo_mode),
@@ -137,9 +142,8 @@ def create_dashboard_asgi_app(
         platforms=PlatformService(core_lifecycle),
         providers=ProviderConfigService(core_lifecycle),
         personas=PersonaService(core_lifecycle),
-        plugins=PluginService(
-            core_lifecycle, core_lifecycle.plugin_manager, demo_mode=demo_mode
-        ),
+        plugins=plugins,
+        plugin_bundles=PluginBundleService(plugins, config_files),
         plugin_pages=PluginPageService(
             core_lifecycle.plugin_manager,
             core_lifecycle=core_lifecycle,

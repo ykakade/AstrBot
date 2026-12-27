@@ -22,6 +22,10 @@ from astrbot.dashboard.async_utils import run_maybe_async
 from astrbot.dashboard.responses import ApiError, error, ok
 from astrbot.dashboard.schemas import (
     EnabledPatch,
+    PluginBundleInstallRequest,
+    PluginBundlePreviewRequest,
+    PluginBundleSourceRequest,
+    PluginBundleUninstallRequest,
     PluginByIdRequest,
     PluginConfigFileDeleteRequest,
     PluginConfigPayload,
@@ -40,6 +44,7 @@ from astrbot.dashboard.services.config_service import (
     ConfigDisplayService,
     ConfigFileService,
 )
+from astrbot.dashboard.services.plugin_bundle_service import PluginBundleService
 from astrbot.dashboard.services.plugin_page_service import (
     PLUGIN_PAGE_ASSET_TOKEN_TYPE,
     PluginPageContentPayload,
@@ -106,6 +111,10 @@ async def require_plugin_view_token(request: Request) -> str:
 
 async def get_service(request: Request) -> PluginService:
     return request.app.state.services.plugins
+
+
+async def get_bundle_service(request: Request) -> PluginBundleService:
+    return request.app.state.services.plugin_bundles
 
 
 async def get_page_service(request: Request) -> PluginPageService:
@@ -680,6 +689,76 @@ async def delete_plugin_source(
         {"sources": await service.delete_custom_source(source_id)},
         message="保存成功",
     )
+
+
+@router.get("/plugin-bundles")
+async def list_plugin_bundles(
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return ok({"bundles": await service.list_installed()})
+
+
+@router.get("/plugin-bundles/market")
+async def list_plugin_bundle_market(
+    proxy: str | None = Query(default=None),
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.list_market(proxy))
+
+
+@router.post("/plugin-bundles/preview")
+async def preview_plugin_bundle(
+    payload: PluginBundlePreviewRequest,
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.preview(_model_dict(payload)))
+
+
+@router.post("/plugin-bundles/install")
+async def install_plugin_bundle(
+    payload: PluginBundleInstallRequest,
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.install(_model_dict(payload)))
+
+
+@router.post("/plugin-bundles/uninstall")
+async def uninstall_plugin_bundle(
+    payload: PluginBundleUninstallRequest,
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.uninstall(_model_dict(payload)))
+
+
+@router.get("/plugin-bundle-sources")
+async def list_plugin_bundle_sources(
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return ok({"sources": await service.list_sources()})
+
+
+@router.post("/plugin-bundle-sources")
+async def add_plugin_bundle_source(
+    payload: PluginBundleSourceRequest,
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.add_source(_model_dict(payload)))
+
+
+@router.delete("/plugin-bundle-sources")
+async def remove_plugin_bundle_source(
+    url: str = Query(...),
+    _auth: AuthContext = Depends(require_plugin_scope),
+    service: PluginBundleService = Depends(get_bundle_service),
+):
+    return await _run_service(service.remove_source(url))
 
 
 @router.get("/plugins/page-bridge-sdk.js")

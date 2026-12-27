@@ -17,6 +17,7 @@
     "extension": "Плагины",
     "extensionTabs": {
         "installed": "Плагины",
+        "bundles": "Наборы плагинов",
         "market": "Магазин плагинов",
         "mcp": "Серверы MCP",
         "skills": "Навыки",

@@ -14,6 +14,12 @@ const tabs = computed(() => [
     routeName: "Extensions",
   },
   {
+    value: "bundles",
+    label: t("core.navigation.extensionTabs.bundles"),
+    icon: "mdi-package-variant-closed",
+    routeName: "ExtensionBundles",
+  },
+  {
     value: "skills",
     label: t("core.navigation.extensionTabs.skills"),
     icon: "mdi-lightning-bolt-outline",
