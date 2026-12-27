@@ -1,12 +1,16 @@
 import asyncio
+import contextvars
 import threading
 from collections import defaultdict
+from collections.abc import Callable
 from copy import deepcopy
-from functools import cached_property
+from dataclasses import dataclass
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, TypeVar, overload
 
 from deprecated import deprecated
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import col, delete, func, select
 
 from astrbot import logger
@@ -26,6 +30,16 @@ _WriteOperation = tuple[
     Any,
     asyncio.Future[None] | None,
 ]
+
+
+@dataclass(eq=False, slots=True)
+class _UpdateRequest:
+    """State of one queued read-modify-write, compared by identity."""
+
+    update: Callable[[Any], Any]
+    default: Any
+    result: Any = None
+    update_failed: bool = False
 
 
 class SharedPreferences:
@@ -48,6 +62,10 @@ class SharedPreferences:
         # See https://github.com/AstrBotDevs/AstrBot/pull/9649 for the original
         # deadlock scenario and design rationale.
         self._cache: dict[tuple[str, str, str], Any] = {}
+        # Queued updates whose results may still enter the overlay. A later put,
+        # remove, or clear of the key drops them, so a slow commit cannot replace
+        # a newer value.
+        self._pending_updates: dict[tuple[str, str, str], set[_UpdateRequest]] = {}
         self._cache_lock = threading.RLock()
         self._cache_initialized = False
         self._initializing = False
@@ -82,6 +100,20 @@ class SharedPreferences:
         """
         action, scope, scope_id, key, value, _ = operation
         with self._cache_lock:
+            if action == "update" and key is not None:
+                # The value is unknown until the writer runs the update.
+                self._pending_updates.setdefault((scope, scope_id, key), set()).add(
+                    value
+                )
+                return
+            for update_key in list(self._pending_updates):
+                if (
+                    update_key[0] == scope
+                    and (action == "replace_scope_key" or update_key[1] == scope_id)
+                    and (action == "clear" or update_key[2] == key)
+                ):
+                    del self._pending_updates[update_key]
+
             if action == "put" and key is not None:
                 self._cache[(scope, scope_id, key)] = deepcopy(value)
             elif action == "remove" and key is not None:
@@ -145,6 +177,64 @@ class SharedPreferences:
             self._apply_cache_operation(operation)
             self._schedule_write(operation)
 
+    async def _persist_update(
+        self, scope: str, scope_id: str, key: str, request: _UpdateRequest
+    ) -> None:
+        """Run a read-modify-write inside one database write transaction.
+
+        Args:
+            scope: Preference category.
+            scope_id: Owner within the category.
+            key: Preference key.
+            request: Update to run. Receives the committed value as its result.
+        """
+        cache_key = (scope, scope_id, key)
+        committed = False
+        try:
+            async with self.db_helper.write_transaction() as session:
+                # Read the row, not the overlay: another process may have changed it.
+                preference = (
+                    await session.execute(
+                        select(Preference).where(
+                            Preference.scope == scope,
+                            Preference.scope_id == scope_id,
+                            Preference.key == key,
+                        )
+                    )
+                ).scalar_one_or_none()
+                current = (
+                    request.default if preference is None else preference.value["val"]
+                )
+                try:
+                    updated = request.update(current)
+                except Exception:
+                    request.update_failed = True
+                    raise
+                request.result = deepcopy(updated)
+                if preference is None:
+                    session.add(
+                        Preference(
+                            scope=scope,
+                            scope_id=scope_id,
+                            key=key,
+                            value={"val": request.result},
+                        )
+                    )
+                else:
+                    preference.value = {"val": request.result}
+                    # In-place edits and True -> 1 compare equal to the loaded value.
+                    flag_modified(preference, "value")
+            committed = True
+        finally:
+            with self._cache_lock:
+                pending = self._pending_updates.get(cache_key)
+                if pending is not None and request in pending:
+                    pending.remove(request)
+                    if not pending:
+                        del self._pending_updates[cache_key]
+                    if committed:
+                        self._cache[cache_key] = deepcopy(request.result)
+
     async def _drain_write_queue(self) -> None:
         """Persist queued preference mutations in FIFO order."""
         queue = self._write_queue
@@ -165,6 +255,8 @@ class SharedPreferences:
                         key,
                         {"val": value},
                     )
+                elif action == "update" and key is not None:
+                    await self._persist_update(scope, scope_id, key, value)
                 elif action == "remove" and key is not None:
                     await self.db_helper.remove_preference(scope, scope_id, key)
                 elif action == "clear":
@@ -197,14 +289,20 @@ class SharedPreferences:
                         for cache_key in list(self._cache):
                             if cache_key[0] == scope and cache_key[2] == key:
                                 self._cache.pop(cache_key)
-                logger.error(
-                    "Failed to persist shared preference operation %s for %s/%s: %s",
-                    action,
-                    scope,
-                    scope_id,
-                    exc,
-                    exc_info=True,
-                )
+                # The caller handles errors raised by its own update function.
+                if not (
+                    action == "update"
+                    and value.update_failed
+                    and completion is not None
+                ):
+                    logger.error(
+                        "Failed to persist shared preference operation %s for %s/%s: %s",
+                        action,
+                        scope,
+                        scope_id,
+                        exc,
+                        exc_info=True,
+                    )
                 if completion is not None and not completion.done():
                     completion.set_exception(exc)
             else:
@@ -476,6 +574,50 @@ class SharedPreferences:
         )
         self._submit_write(operation)
         await completion
+
+    async def update_async(
+        self,
+        scope: str,
+        scope_id: str,
+        key: str,
+        update: Callable[[Any], _VT],
+        default: Any = None,
+    ) -> _VT:
+        """Atomically replace a value with one computed from its current value.
+
+        The read, the update, and the write share one database write transaction,
+        ordered with other writes to this store. No other write lands in between.
+        With SQLite this includes writes from other processes using the same file.
+
+        Args:
+            scope: Preference category.
+            scope_id: Owner within the category.
+            key: Preference key.
+            update: Synchronous function that maps the current value to the new one.
+                It blocks all database writers, so keep it fast. If it raises,
+                nothing is written and the exception reaches the caller.
+            default: Value passed to ``update`` if the key is missing.
+
+        Returns:
+            The committed value.
+        """
+        await self.initialize()
+        completion = asyncio.get_running_loop().create_future()
+        # The writer task must not lend another caller's context to the update.
+        request = _UpdateRequest(
+            partial(contextvars.copy_context().run, update), deepcopy(default)
+        )
+        operation: _WriteOperation = (
+            "update",
+            scope,
+            scope_id,
+            key,
+            request,
+            completion,
+        )
+        self._submit_write(operation)
+        await completion
+        return request.result
 
     async def session_put(self, umo: str, key: str, value: Any) -> None:
         await self.put_async("umo", umo, key, value)

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any, TypeVar
 
 from pydantic import JsonValue, TypeAdapter
@@ -65,6 +66,35 @@ class PluginStorage:
             _JSON_VALUE.validate_python(value, strict=True),
         )
 
+    async def update(
+        self,
+        key: str,
+        update: Callable[[Any], JsonValue],
+        default: JsonValue = None,
+    ) -> Any:
+        """Atomically replace a value with one computed from its current value.
+
+        Args:
+            key: Storage key.
+            update: Synchronous function that maps the current value to the new one.
+                It blocks all database writers, so keep it fast. If it raises,
+                nothing is written and the exception reaches the caller.
+            default: Value passed to ``update`` if the key is missing.
+
+        Returns:
+            The stored value.
+
+        Raises:
+            ValueError: The new value contains unsupported data.
+        """
+        return await sp.update_async(
+            "plugin",
+            self._plugin_id,
+            self._validate_key(key),
+            lambda current: _JSON_VALUE.validate_python(update(current), strict=True),
+            default,
+        )
+
     async def delete(self, key: str) -> None:
         """Delete a key if present.
 
@@ -121,6 +151,15 @@ class PluginKVStoreMixin:
     async def get_kv_data(self, key: str, default: _VT) -> _VT | None:
         """获取指定插件存储的键值对"""
         return await sp.get_async("plugin", self.plugin_id, key, default)
+
+    async def update_kv_data(
+        self,
+        key: str,
+        update: Callable[[Any], _VT],
+        default: Any = None,
+    ) -> _VT:
+        """Atomically update a value. See ``PluginStorage.update`` for the contract."""
+        return await sp.update_async("plugin", self.plugin_id, key, update, default)
 
     async def delete_kv_data(self, key: str) -> None:
         """删除指定插件存储的键值对"""

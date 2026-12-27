@@ -305,3 +305,102 @@ async def test_sync_get_reads_persisted_value_with_exhausted_pool(preferences):
     finally:
         for connection in connections:
             await connection.close()
+
+
+@pytest.mark.asyncio
+async def test_update_is_atomic_across_stores_sharing_a_database(preferences):
+    """Each store has its own cache, queue, and locks, like a separate process."""
+    store, database = preferences
+    other_database = SQLiteDatabase(database.db_path)
+    other = SharedPreferences(other_database)
+    try:
+        # Leave stale overlays behind: updates must read the committed row.
+        await store.put_async("plugin", "demo", "n", 0)
+        await other.put_async("plugin", "demo", "n", 0)
+        results = await asyncio.gather(
+            *(
+                target.update_async("plugin", "demo", "n", lambda n: n + 1)
+                for _ in range(25)
+                for target in (store, other)
+            )
+        )
+        persisted = await database.get_preference("plugin", "demo", "n")
+    finally:
+        await other.close()
+        await other_database.engine.dispose()
+
+    assert sorted(results) == list(range(1, 51))
+    assert persisted.value == {"val": 50}
+
+
+@pytest.mark.asyncio
+async def test_failed_update_changes_nothing_and_later_writes_continue(
+    preferences, monkeypatch
+):
+    store, _ = preferences
+    monkeypatch.setattr(plugin_kv_store, "sp", store)
+    storage = plugin_kv_store.PluginStorage("alice/quota")
+    await storage.set("used", [1])
+
+    def mutate_then_reject(used):
+        used.append(2)
+        raise LookupError("quota exceeded")
+
+    with pytest.raises(LookupError, match="quota exceeded"):
+        await storage.update("used", mutate_then_reject)
+    with pytest.raises(ValueError):
+        await storage.update("used", lambda used: b"bytes")
+
+    assert await storage.get("used") == [1]
+    assert await storage.items() == [("used", [1])]
+    assert await storage.update("used", lambda used: [*used, 3]) == [1, 3]
+    assert await storage.get("used") == [1, 3]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("in_place", [True, False])
+async def test_update_persists_values_that_compare_equal(preferences, in_place):
+    """SQLAlchemy skips the UPDATE when the old and new values compare equal."""
+    store, database = preferences
+    await store.put_async("plugin", "demo", "v", [True])
+
+    def update(value):
+        if in_place:
+            value.append("new")
+            return value
+        return [1]
+
+    await store.update_async("plugin", "demo", "v", update)
+
+    persisted = await database.get_preference("plugin", "demo", "v")
+    assert repr(persisted.value["val"]) == ("[True, 'new']" if in_place else "[1]")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("later_write", ["put", "remove", "clear", "replace"])
+async def test_update_does_not_overwrite_a_later_write_in_the_cache(
+    preferences, later_write
+):
+    store, database = preferences
+    # The later put repeats the cached value, so comparing values cannot detect it.
+    await store.put_async("plugin", "demo", "n", 5)
+    update = asyncio.create_task(
+        store.update_async("plugin", "demo", "n", lambda n: n + 1)
+    )
+    await asyncio.sleep(0)
+    if later_write == "put":
+        store.put("n", 5, scope="plugin", scope_id="demo")
+    elif later_write == "remove":
+        store.remove("n", scope="plugin", scope_id="demo")
+    elif later_write == "clear":
+        store.clear(scope="plugin", scope_id="demo")
+    else:
+        await store.replace_scope_key("plugin", "n", {"demo": 5})
+
+    assert await update == 6
+    await store.flush()
+    expected = 5 if later_write in {"put", "replace"} else None
+    assert await store.get_async("plugin", "demo", "n") == expected
+    persisted = await database.get_preference("plugin", "demo", "n")
+    assert (persisted.value["val"] if persisted else None) == expected
+    assert not store._pending_updates
