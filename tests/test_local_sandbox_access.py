@@ -445,6 +445,7 @@ async def test_local_execution_obeys_file_tool_roots(
         role=role,
         unified_msg_origin="test:friend:sandbox-roots",
         get_sender_id=lambda: "test-user",
+        get_sender_access_ids=lambda: (),
     )
     context = ContextWrapper(
         context=SimpleNamespace(

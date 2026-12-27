@@ -47,6 +47,7 @@ class AgentWakeupEvent(AstrMessageEvent):
         tool_result: tuple[str, CallToolResult] | None = None,
         source_event: AstrMessageEvent | None = None,
         targetless: bool = False,
+        sender_access_ids: tuple[str, ...] = (),
     ) -> None:
         """Create a wakeup without changing the target session's identity.
 
@@ -62,6 +63,8 @@ class AgentWakeupEvent(AstrMessageEvent):
             tool_result: Tool name and typed output to prepare in the receiving runner.
             source_event: Original caller identity and restrictions for background work.
             targetless: Whether this wakeup runs in an internal session with no delivery adapter.
+            sender_access_ids: Saved IDs that keep the initiating user subject to access
+                control lists; ignored when source_event supplies the caller identity.
 
         Raises:
             ValueError: If the source or target platform identity is invalid.
@@ -81,7 +84,11 @@ class AgentWakeupEvent(AstrMessageEvent):
         message.self_id = "astrbot"
         message.session_id = session.session_id
         message.message_id = uuid.uuid4().hex
-        message.sender = MessageMember(user_id=session.session_id, nickname="System")
+        message.sender = MessageMember(
+            user_id=session.session_id,
+            nickname="System",
+            access_ids=sender_access_ids,
+        )
         if source_event is not None:
             message.sender = copy.copy(source_event.message_obj.sender)
             message.self_id = source_event.message_obj.self_id

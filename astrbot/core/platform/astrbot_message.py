@@ -10,6 +10,12 @@ from .message_type import MessageType
 class MessageMember:
     user_id: str  # 发送者id
     nickname: str | None = None
+    access_ids: tuple[str, ...] = ()
+    """Platform-verified IDs of this member that access control lists may match.
+
+    Adapters must only add IDs that cannot belong to another account. These IDs are
+    never used for routing, mentions, or ownership, which keep using `user_id`.
+    """
 
     def __str__(self) -> str:
         # 使用 f-string 来构建返回的字符串表示形式

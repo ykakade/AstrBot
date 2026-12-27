@@ -1823,6 +1823,7 @@ async def test_config_update_revokes_only_affected_shell_sessions(
                     role=role,
                     unified_msg_origin="test:friend:revocation",
                     get_sender_id=lambda sender_id=sender_id: sender_id,
+                    get_sender_access_ids=lambda: (),
                 ),
             )
             context = ContextWrapper(context=cast(AstrAgentContext, agent_context))

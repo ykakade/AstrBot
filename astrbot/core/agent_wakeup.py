@@ -29,6 +29,7 @@ async def wake_main_agent(
     tool_result: "tuple[str, CallToolResult] | None" = None,
     source_event: "AstrMessageEvent | None" = None,
     targetless: bool = False,
+    sender_access_ids: tuple[str, ...] = (),
 ) -> None:
     """Queue a triggered user turn without waiting for agent execution.
 
@@ -44,6 +45,8 @@ async def wake_main_agent(
         tool_result: Tool name and typed output, kept separate from trigger instructions.
         source_event: Original caller identity and restrictions for background work.
         targetless: Whether this cron wakeup runs in an internal session without a delivery target.
+        sender_access_ids: Saved IDs that keep the initiating user subject to access
+            control lists; ignored when source_event supplies the caller identity.
 
     Raises:
         ValueError: If the source or target session is invalid,
@@ -84,6 +87,7 @@ async def wake_main_agent(
         tool_result=tool_result,
         source_event=source_event,
         targetless=targetless,
+        sender_access_ids=sender_access_ids,
     )
     if stop_signal is not None:
         event.set_extra("_background_stop_signal", stop_signal)

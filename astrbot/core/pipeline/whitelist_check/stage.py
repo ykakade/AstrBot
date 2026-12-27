@@ -64,6 +64,7 @@ class WhitelistCheckStage(Stage):
         if (
             event.unified_msg_origin not in self.whitelist
             and str(event.get_group_id()).strip() not in self.whitelist
+            and self.whitelist.isdisjoint(event.get_sender_access_ids())
         ):
             if self.wl_log:
                 logger.info(

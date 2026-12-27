@@ -29,6 +29,7 @@ def _context(
             event=SimpleNamespace(
                 unified_msg_origin=umo,
                 get_sender_id=lambda: sender_id,
+                get_sender_access_ids=lambda: ("employee-1",),
                 get_message_type=lambda: message_type,
                 is_admin=lambda: is_admin,
             ),
@@ -502,6 +503,7 @@ async def test_future_task_create_persists_permission_ceiling(authorization):
     )
     payload = cron_mgr.add_active_job.await_args.kwargs["payload"]
     assert payload["allow_admin_role"] is (authorization == "admin")
+    assert payload["sender_access_ids"] == ["employee-1"]
 
 
 @pytest.mark.asyncio

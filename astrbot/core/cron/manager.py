@@ -593,13 +593,16 @@ class CronJobManager:
         from astrbot.core.agent_wakeup import wake_main_agent
 
         cfg = self.ctx.get_config(umo=umo)
+        sender_access_ids = tuple(payload.get("sender_access_ids") or ())
         role = (
             "admin"
             if (
                 payload.get("allow_admin_role") is not False
                 and (
                     payload.get("origin", "tool") == "api"
-                    or payload.get("sender_id") in (cfg.get("admins_id") or [])
+                    or not {payload.get("sender_id"), *sender_access_ids}.isdisjoint(
+                        cfg.get("admins_id") or []
+                    )
                 )
             )
             else "member"
@@ -614,6 +617,7 @@ class CronJobManager:
             ),
             role=role,
             targetless=not delivery_umo,
+            sender_access_ids=sender_access_ids,
         )
 
 

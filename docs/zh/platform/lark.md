@@ -42,7 +42,7 @@
 > App ID 获取方式：回到 AstrBot 的 `机器人` 页，选中刚刚创建的飞书机器人，在 `接入设置` 中查看 `app_id`。
 >
 > ```text
-> https://open.feishu.cn/app/<APP_ID>/auth?q=contact:contact.base:readonly,contact:user.base:readonly,im:message,im:message.p2p_msg:readonly,im:message.group_at_msg:readonly,im:message.group_msg,im:message:send_as_bot,im:resource,cardkit:card:write&op_from=openapi&token_type=tenant
+> https://open.feishu.cn/app/<APP_ID>/auth?q=contact:contact.base:readonly,contact:user.base:readonly,contact:user.employee_id:readonly,im:message,im:message.p2p_msg:readonly,im:message.group_at_msg:readonly,im:message.group_msg,im:message:send_as_bot,im:resource,cardkit:card:write&op_from=openapi&token_type=tenant
 > ```
 
 扫码创建完成后，建议继续检查后文的事件订阅、权限、版本发布和拉入群组步骤。
@@ -126,6 +126,8 @@
 > [!TIP]
 > 扫码一键创建的应用默认只能收到被 @ 的群聊消息。如果要接收群聊中的所有消息，请确认已经开通 `im:message.group_msg`。你也可以使用上文提供的权限开通链接快速进入对应页面。
 
+如果需要在访问控制中使用 `user_id`（通常为工号），请额外开通 `contact:user.employee_id:readonly` 权限。参见[使用 user_id 进行访问控制](#access-control-by-user-id)。
+
 如果需要使用流式输出，请额外开通 `创建与更新卡片(cardkit:card:write)` 权限。
 
 最终开通的权限如下图：
@@ -147,6 +149,21 @@
 搜索刚刚创建的机器人的名字。比如教程创建了 `AstrBot` 机器人：
 
 ![添加机器人](https://files.astrbot.app/docs/source/images/lark/image-9.png)
+
+## 使用 user_id 进行访问控制 {#access-control-by-user-id}
+
+`配置文件 → 访问控制` 中的管理员 ID、白名单和黑名单均可填写发送者的任一飞书 ID，私聊和群聊都会生效：
+
+| ID | 示例 | 说明 |
+| --- | --- | --- |
+| `user_id` | `10001` | 企业内唯一，通常为工号。需要开通 `contact:user.employee_id:readonly` 权限。 |
+| `union_id` | `on_xxx` | 在同一开发者的不同应用之间保持不变。 |
+| `open_id` | `ou_xxx` | 重建应用后会变化，即 `/sid` 显示的 `UID`。 |
+
+- 白名单中的发送者可以在机器人加入的所有群聊中使用机器人，即使该群不在白名单内。如需放行整个群，请填写群 ID。
+- 黑名单中的发送者在所有会话中都会被拦截，即使所在群已加入白名单或其本人是管理员。
+- 外部群中其他企业成员的 `user_id` 会被忽略，因为它可能与本企业成员重复。请改用对方的 `union_id` 或 `open_id`。
+- 名单会匹配使用同一配置文件的所有平台的 ID。如果 `user_id` 可能与其他平台的账号（例如 QQ 号）相同，请为飞书机器人使用单独的配置文件。
 
 ## 🎉 大功告成
 

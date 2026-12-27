@@ -127,6 +127,10 @@ async def test_local_execute_shell_manages_running_and_closed_results(
         def get_sender_id():
             return "admin-user"
 
+        @staticmethod
+        def get_sender_access_ids():
+            return ()
+
     class FakeAstrContext:
         context = FakeConfig()
         event = FakeEvent()
@@ -242,6 +246,10 @@ async def test_local_shell_tools_fail_closed_without_sender_identity(
         def get_sender_id():
             return ""
 
+        @staticmethod
+        def get_sender_access_ids():
+            return ()
+
     class FakeAstrContext:
         context = FakeConfig()
         event = FakeEvent()
@@ -315,6 +323,10 @@ async def test_local_member_shell_uses_sandbox_backend(
         @staticmethod
         def get_sender_id():
             return "member-user"
+
+        @staticmethod
+        def get_sender_access_ids():
+            return ()
 
     wrapper = type(
         "FakeWrapper",
@@ -443,6 +455,10 @@ async def test_shell_session_tool_lists_sessions_for_current_owner(monkeypatch):
         def get_sender_id():
             return "admin-user"
 
+        @staticmethod
+        def get_sender_access_ids():
+            return ()
+
     class FakeAstrContext:
         context = FakeConfig()
         event = FakeEvent()
@@ -518,6 +534,10 @@ async def test_shell_session_tool_passes_member_identity_to_session_actions(
         @staticmethod
         def get_sender_id():
             return "member-user"
+
+        @staticmethod
+        def get_sender_access_ids():
+            return ()
 
     class FakeAstrContext:
         context = FakeConfig()

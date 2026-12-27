@@ -5,7 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from astrbot.core.agent.runtime import AgentSessionRef, InputReceipt, TurnResult
+from astrbot.core.agent.runtime import (
+    AgentPermissions,
+    AgentRole,
+    AgentSessionRef,
+    InputReceipt,
+    TurnResult,
+)
 from astrbot.core.astr_agent_runtime import AstrAgentRuntime
 from astrbot.core.astr_agent_runtime.main_agent import subagent
 from astrbot.core.astr_agent_runtime.subagents.service import SubAgentService
@@ -153,6 +159,35 @@ async def test_restart_reconciles_result_receipts_from_parent_history(
     if not saved:
         event = env.context.get_event_queue().get_nowait()
         assert event.get_sender_id() == env.event.get_sender_id()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("admins", "role"), [(["employee-1"], "admin"), (["employee-2"], "member")]
+)
+async def test_restart_keeps_owner_access_ids(environment, admins, role):
+    """Results of a user_id administrator keep their role after a restart."""
+    env = environment
+    env.event.message_obj.sender.access_ids = ("ou_alice", "employee-1")
+    env.root.permissions = AgentPermissions(AgentRole.ADMIN)
+    agent = await env.service.spawn(
+        env.root, [{"type": "plain", "text": "Finished"}], runtime="memory"
+    )
+    await env.service.wait(env.root, [agent["agent_id"]], 2000, "all")
+    await env.service.close()
+    while not env.context.get_event_queue().empty():
+        env.context.get_event_queue().get_nowait()
+    config = {**env.context.get_config(), "admins_id": admins}
+    env.context.get_config = lambda **kwargs: config
+    restarted = SubAgentService(SubAgentStore(env.db), {"memory": env.memory})
+    restarted.runtimes["astrbot"] = AstrAgentRuntime(
+        env.context, agent_configs=env.agent_configs, subagents=restarted
+    )
+    await restarted.start(env.context)
+    await asyncio.gather(*list(restarted.delivery._notifications.values()))
+    event = env.context.get_event_queue().get_nowait()
+    assert event.get_sender_access_ids() == ("ou_alice", "employee-1")
+    assert event.role == role
 
 
 @pytest.mark.asyncio

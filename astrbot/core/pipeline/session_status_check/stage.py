@@ -29,10 +29,11 @@ class SessionStatusCheckStage(Stage):
         if (
             event.unified_msg_origin in blacklist
             or str(event.get_group_id()).strip() in blacklist
+            or not blacklist.isdisjoint(event.get_sender_access_ids())
         ):
             logger.debug(
-                f"Session {event.unified_msg_origin} is disabled; event propagation "
-                "was stopped."
+                f"Session {event.unified_msg_origin} or its sender is blocked; event "
+                "propagation was stopped."
             )
 
             # workaround for #2309

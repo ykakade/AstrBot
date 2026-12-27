@@ -130,6 +130,9 @@ class FutureTaskTool(FunctionTool[AstrAgentContext]):
                 if is_targetless
                 else context.context.event.unified_msg_origin,
                 "sender_id": context.context.event.get_sender_id(),
+                "sender_access_ids": list(
+                    context.context.event.get_sender_access_ids()
+                ),
                 "note": note,
                 "origin": "tool",
                 "allow_admin_role": get_agent_permissions(context).is_admin,

@@ -134,6 +134,7 @@ class ExecuteShellTool(FunctionTool):
                 creator_id = context.context.event.get_sender_id()
                 if not creator_id:
                     return "Error executing command: sender identity is unavailable."
+                creator_access_ids = context.context.event.get_sender_access_ids()
                 creator_is_admin = get_agent_permissions(context).role == "admin"
                 sandbox_roots = {}
                 if local_policy and local_policy.filesystem_scope == "workspace":
@@ -162,10 +163,11 @@ class ExecuteShellTool(FunctionTool):
                         # The original event role does not reflect admin removal.
                         and (
                             not creator_is_admin
-                            or str(creator_id)
-                            in context.context.context.get_config(
-                                umo=context.context.event.unified_msg_origin
-                            ).get("admins_id", [])
+                            or not {str(creator_id), *creator_access_ids}.isdisjoint(
+                                context.context.context.get_config(
+                                    umo=context.context.event.unified_msg_origin
+                                ).get("admins_id", [])
+                            )
                         )
                     ),
                     allow_network=(

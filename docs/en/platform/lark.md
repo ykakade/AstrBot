@@ -42,7 +42,7 @@ Under `Creation Method`, select `One-click QR Creation`, choose the China or int
 > To find the App ID, go back to AstrBot's `Platforms` page, select the Lark bot you just created, and check `app_id` under `Connection settings`.
 >
 > ```text
-> https://open.feishu.cn/app/<APP_ID>/auth?q=contact:contact.base:readonly,contact:user.base:readonly,im:message,im:message.p2p_msg:readonly,im:message.group_at_msg:readonly,im:message.group_msg,im:message:send_as_bot,im:resource,cardkit:card:write&op_from=openapi&token_type=tenant
+> https://open.feishu.cn/app/<APP_ID>/auth?q=contact:contact.base:readonly,contact:user.base:readonly,contact:user.employee_id:readonly,im:message,im:message.p2p_msg:readonly,im:message.group_at_msg:readonly,im:message.group_msg,im:message:send_as_bot,im:resource,cardkit:card:write&op_from=openapi&token_type=tenant
 > ```
 
 After QR creation succeeds, continue checking the event subscription, permissions, version release, and group installation steps below.
@@ -126,6 +126,8 @@ If you want to use the bot in group chats, additionally enable `im:message.group
 > [!TIP]
 > An app created through one-click QR creation only receives group messages that @ mention the bot by default. To receive every group message, make sure `im:message.group_msg` is enabled. You can also use the permission URL above to quickly open the corresponding page.
 
+To use `user_id` (usually the employee number) in access control, additionally enable `contact:user.employee_id:readonly`. See [Access Control by user_id](#access-control-by-user-id).
+
 If you want to use streaming output, additionally enable `Create and update cards (cardkit:card:write)`.
 
 The final set of permissions should look like this:
@@ -147,6 +149,21 @@ Open the Lark app (the web version doesn't support adding bots), enter a group c
 Search for the bot you just created. For example, if you created the `AstrBot` bot as shown in this tutorial:
 
 ![Add Bot](https://files.astrbot.app/docs/source/images/lark/image-9.png)
+
+## Access Control by user_id {#access-control-by-user-id}
+
+The administrator IDs, whitelist, and blacklist under `Config → Access Control` accept any of the sender's Lark IDs, in both private and group chats:
+
+| ID | Example | Scope |
+| --- | --- | --- |
+| `user_id` | `10001` | Unique within your organization, usually the employee number. Requires the `contact:user.employee_id:readonly` permission. |
+| `union_id` | `on_xxx` | Stays the same across apps of one developer. |
+| `open_id` | `ou_xxx` | Changes when the app is recreated. Shown as `UID` by `/sid`. |
+
+- A sender on the whitelist can use the bot in every group it has joined, even if the group itself is not listed. Add the group ID instead to allow the whole group.
+- A sender on the blacklist is blocked in every chat, even if the group is whitelisted or the sender is an administrator.
+- The `user_id` of a member from another organization is ignored in external groups, because it can duplicate one of yours. Use their `union_id` or `open_id`.
+- Lists match IDs from every platform that shares the profile. If a `user_id` could equal an account on another platform, such as a QQ number, assign the Lark bot its own profile.
 
 ## 🎉 All Done!
 

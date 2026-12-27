@@ -703,6 +703,35 @@ class TestRunActiveAgentJob:
         assert wake.await_args.kwargs["role"] == expected
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("admins", "role"), [(["employee-1"], "admin"), (["employee-2"], "member")]
+    )
+    async def test_job_keeps_creator_access_ids(
+        self, cron_manager, sample_cron_job, mock_context, admins, role
+    ):
+        """Scheduled turns stay subject to the lists that name their creator."""
+        queue = asyncio.Queue()
+        mock_context.get_config.return_value = {"admins_id": admins}
+        mock_context.get_event_queue = lambda: queue
+        mock_context.get_platform_inst.return_value.meta = lambda: PlatformMetadata(
+            name="lark", description="Lark", id="target"
+        )
+        cron_manager.ctx = mock_context
+        sample_cron_job.payload = {
+            "session": "target:GroupMessage:group-id",
+            "sender_id": "ou_alice",
+            "sender_access_ids": ["ou_alice", "employee-1"],
+            "origin": "tool",
+            "allow_admin_role": True,
+        }
+        await cron_manager._run_active_agent_job(
+            sample_cron_job, datetime(2026, 11, 1, tzinfo=timezone.utc)
+        )
+        event = queue.get_nowait()
+        assert event.role == role
+        assert event.get_sender_access_ids() == ("ou_alice", "employee-1")
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize("session", [None, "", "   "])
     async def test_job_without_target_uses_isolated_cron_session(
         self, cron_manager, sample_cron_job, mock_context, monkeypatch, session

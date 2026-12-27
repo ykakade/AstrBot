@@ -334,6 +334,15 @@ class AstrMessageEvent(abc.ABC):
             return sender.user_id
         return ""
 
+    def get_sender_access_ids(self) -> tuple[str, ...]:
+        """Get the platform-verified sender IDs that access control lists may match.
+
+        Returns:
+            IDs supplied by the adapter, or an empty tuple if it supplies none.
+        """
+        sender = getattr(self.message_obj, "sender", None)
+        return tuple(getattr(sender, "access_ids", ()))
+
     def get_sender_name(self) -> str:
         """获取消息发送者的名称。(可能会返回空字符串)"""
         sender = getattr(self.message_obj, "sender", None)

@@ -335,6 +335,8 @@ ID 白名单。填写后，将只处理所填写的 ID 发来的消息事件。�
 
 黑名单 ID 列表。默认为空。停止处理列表中会话的消息；黑名单优先于白名单，管理员也不会豁免。
 
+对于飞书，管理员列表、白名单和黑名单还可以填写发送者的 `user_id`、`union_id` 或 `open_id`，参见[使用 user_id 进行访问控制](../platform/lark.md#access-control-by-user-id)。
+
 #### `platform_settings.id_whitelist_log`
 
 是否打印未通过 ID 白名单的消息日志。默认为 `true`。

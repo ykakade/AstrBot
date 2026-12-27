@@ -335,6 +335,8 @@ Session IDs can also be found in AstrBot logs; when a message fails the whitelis
 
 Blocked session IDs. Default is empty. Stops processing messages from listed sessions. Blacklist takes priority over whitelist, including administrators.
 
+For Lark, the administrator list, whitelist, and blacklist also accept the sender's `user_id`, `union_id`, or `open_id`. See [Access Control by user_id](../platform/lark.md#access-control-by-user-id).
+
 #### `platform_settings.id_whitelist_log`
 
 Whether to print logs for messages that fail the ID whitelist. Default is `true`.

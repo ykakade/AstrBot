@@ -314,6 +314,7 @@ class AgentService:
         if source_event is not None:
             event.message_obj.sender.user_id = source_event.get_sender_id()
             event.message_obj.sender.nickname = source_event.get_sender_name()
+            event.message_obj.sender.access_ids = source_event.get_sender_access_ids()
             event.message_obj.self_id = source_event.get_self_id()
             event.message_obj.group_id = source_event.get_group_id()
             event.set_extra(

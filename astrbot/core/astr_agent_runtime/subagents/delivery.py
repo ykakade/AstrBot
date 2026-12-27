@@ -272,6 +272,9 @@ class AgentResultDelivery:
         )
         event.message_obj.sender.user_id = agent.owner["sender_id"]
         event.message_obj.sender.nickname = agent.owner.get("sender_name")
+        event.message_obj.sender.access_ids = tuple(
+            agent.owner.get("sender_access_ids") or ()
+        )
         event.plugins_name = copy.copy(
             caller.event.plugins_name if caller else agent.owner.get("plugins_name")
         )
@@ -296,9 +299,9 @@ class AgentResultDelivery:
             and caller.event.get_extra("_api_key_allow_admin_role") is not False
             if caller
             else agent.owner.get("was_admin")
-        ) and event.get_sender_id() in [
+        ) and not {event.get_sender_id(), *event.get_sender_access_ids()}.isdisjoint(
             str(item) for item in config.get("admins_id", [])
-        ]:
+        ):
             event.role = "admin"
         return event
 

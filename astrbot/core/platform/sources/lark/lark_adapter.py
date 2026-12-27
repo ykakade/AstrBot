@@ -599,6 +599,30 @@ class LarkPlatformAdapter(Platform):
             support_streaming_message=True,
         )
 
+    @staticmethod
+    def _build_access_ids(
+        ids: dict[str, Any], *, sender_tenant: str | None, app_tenant: str | None
+    ) -> tuple[str, ...]:
+        """Collect the sender IDs that access control lists may safely match.
+
+        A `user_id` is only unique within one tenant, so an external group member can
+        share it with an employee. It is dropped unless both tenants are known to match.
+
+        Args:
+            ids: Lark `open_id`, `union_id`, and `user_id` values, any of them missing.
+            sender_tenant: Tenant that the sender belongs to.
+            app_tenant: Tenant that the app received the event for.
+
+        Returns:
+            Non-empty IDs that identify exactly one Lark account.
+        """
+        names = ["open_id", "union_id"]
+        if sender_tenant and sender_tenant == app_tenant:
+            names.append("user_id")
+        return tuple(
+            value for name in names if isinstance(value := ids.get(name), str) and value
+        )
+
     async def convert_msg(self, event: lark.im.v1.P2ImMessageReceiveV1) -> None:
         if event.event is None:
             logger.debug("[Lark] 收到空事件(event.event is None)")
@@ -738,7 +762,15 @@ class LarkPlatformAdapter(Platform):
                 if len(self._user_name_cache) > USER_NAME_CACHE_MAX_SIZE:
                     self._user_name_cache.pop(next(iter(self._user_name_cache)))
 
-        abm.sender = MessageMember(user_id=sender_open_id, nickname=sender_name)
+        abm.sender = MessageMember(
+            user_id=sender_open_id,
+            nickname=sender_name,
+            access_ids=self._build_access_ids(
+                vars(event.event.sender.sender_id),
+                sender_tenant=getattr(event.event.sender, "tenant_key", None),
+                app_tenant=getattr(getattr(event, "header", None), "tenant_key", None),
+            ),
+        )
         if abm.type == MessageType.GROUP_MESSAGE:
             abm.session_id = abm.group_id
         else:
@@ -838,6 +870,11 @@ class LarkPlatformAdapter(Platform):
         abm.sender = MessageMember(
             user_id=sender_id,
             nickname=sender_id[:8],
+            access_ids=self._build_access_ids(
+                operator,
+                sender_tenant=operator.get("tenant_key"),
+                app_tenant=header.get("tenant_key"),
+            ),
         )
         if message_type == MessageType.GROUP_MESSAGE and chat_id:
             abm.group_id = chat_id
