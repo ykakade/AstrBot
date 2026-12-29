@@ -197,6 +197,9 @@ The default AstrBot configuration is as follows:
             "enable": false,
             "method": "possibility_reply",
             "possibility_reply": 0.1,
+            "decision_question": "Would a reply from the assistant be helpful in this group chat?",
+            "decision_threshold": 0.5,
+            "decision_fallback": false,
             "whitelist": []
         }
     },
@@ -663,8 +666,11 @@ Maximum number of persisted group messages. Default is `700`; older messages are
 #### `provider_ltm_settings.active_reply`
 
 - `enable`: Whether to enable active replies. Default is `false`.
-- `method`: Method for active replies. Option is `possibility_reply`.
-- `possibility_reply`: Probability of an active reply. Default is `0.1`. Only applicable when `method` is `possibility_reply`.
+- `method`: Use `possibility_reply` (default) for random replies. Choose `decision_reply` to also ask the default decision provider about the sampled group message text. Messages without text are skipped in this mode. Mentions and wake commands follow the normal reply path.
+- `possibility_reply`: Sampling probability for both methods. Default is `0.1`. Set it to `1` to check every eligible message.
+- `decision_question`: Yes/no question for the provider, for example “Is this message about astronomy?”
+- `decision_threshold`: Minimum probability of a yes answer. Default is `0.5`.
+- `decision_fallback`: Allow a sampled reply if the provider is unavailable, fails or times out. Default is `false`.
 - `whitelist`: ID whitelist for active replies. Only IDs in this list will trigger active replies. Empty means no whitelist filter. You can use the `/sid` command to get the session ID on a platform.
 
 ### `content_safety`

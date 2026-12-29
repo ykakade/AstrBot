@@ -259,6 +259,9 @@ DEFAULT_CONFIG = {
             "enable": False,
             "method": "possibility_reply",
             "possibility_reply": 0.1,
+            "decision_question": "Would a reply from the assistant be helpful in this group chat?",
+            "decision_threshold": 0.5,
+            "decision_fallback": False,
             "whitelist": [],
         },
     },
@@ -3406,8 +3409,11 @@ CONFIG_METADATA_2 = {
                             },
                             "method": {
                                 "type": "string",
-                                "options": ["possibility_reply"],
+                                "options": ["possibility_reply", "decision_reply"],
                             },
+                            "decision_question": {"type": "string"},
+                            "decision_threshold": {"type": "float"},
+                            "decision_fallback": {"type": "bool"},
                             "possibility_reply": {
                                 "type": "float",
                             },
@@ -5023,7 +5029,7 @@ CONFIG_METADATA_3 = {
                     "provider_ltm_settings.active_reply.method": {
                         "description": "主动回复方法",
                         "type": "string",
-                        "options": ["possibility_reply"],
+                        "options": ["possibility_reply", "decision_reply"],
                         "condition": {
                             "provider_ltm_settings.active_reply.enable": True,
                         },
@@ -5035,6 +5041,31 @@ CONFIG_METADATA_3 = {
                         "slider": {"min": 0, "max": 1, "step": 0.05},
                         "condition": {
                             "provider_ltm_settings.active_reply.enable": True,
+                        },
+                    },
+                    "provider_ltm_settings.active_reply.decision_question": {
+                        "description": "接话判断问题",
+                        "type": "string",
+                        "condition": {
+                            "provider_ltm_settings.active_reply.enable": True,
+                            "provider_ltm_settings.active_reply.method": "decision_reply",
+                        },
+                    },
+                    "provider_ltm_settings.active_reply.decision_threshold": {
+                        "description": "接话判断阈值",
+                        "type": "float",
+                        "slider": {"min": 0, "max": 1, "step": 0.05},
+                        "condition": {
+                            "provider_ltm_settings.active_reply.enable": True,
+                            "provider_ltm_settings.active_reply.method": "decision_reply",
+                        },
+                    },
+                    "provider_ltm_settings.active_reply.decision_fallback": {
+                        "description": "判断失败时允许回复",
+                        "type": "bool",
+                        "condition": {
+                            "provider_ltm_settings.active_reply.enable": True,
+                            "provider_ltm_settings.active_reply.method": "decision_reply",
                         },
                     },
                     "provider_ltm_settings.active_reply.whitelist": {

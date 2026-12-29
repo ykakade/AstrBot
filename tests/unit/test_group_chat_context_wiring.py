@@ -11,6 +11,9 @@ from astrbot.builtin_stars.astrbot.main import Main
 from astrbot.core.config.default import DEFAULT_CONFIG
 from astrbot.core.message.message_event_result import MessageChain
 from astrbot.core.platform.message_type import MessageType
+from astrbot.core.provider.decision import DecisionService
+from astrbot.core.provider.entities import DecisionBooleanAnswer
+from astrbot.core.provider.provider import DecisionProvider
 
 
 def make_main_with_conversation_manager(conv_mgr):
@@ -101,6 +104,66 @@ async def test_group_image_caption_prompt(
 
     (record,) = group_chat.raw_records[event.unified_msg_origin]
     assert f"[Image: {expected_caption}]" in record
+
+
+@pytest.mark.asyncio
+async def test_decision_reply_applies_relevance_and_probability():
+    active = {
+        "enable": True,
+        "method": "decision_reply",
+        "possibility_reply": 1.0,
+        "decision_question": "Is this about astronomy?",
+        "decision_threshold": 0.8,
+    }
+    settings = DEFAULT_CONFIG["provider_ltm_settings"]
+    assert isinstance(settings, dict)
+    config = {
+        **DEFAULT_CONFIG,
+        "provider_ltm_settings": {
+            **settings,
+            "active_reply": active,
+        },
+    }
+    context = MagicMock()
+    context.get_config.return_value = config
+    provider = MagicMock(spec=DecisionProvider)
+    provider.ask = AsyncMock(return_value={"answer": DecisionBooleanAnswer(probability=0.8)})
+    manager = MagicMock()
+    manager.get_using_provider_async = AsyncMock(return_value=provider)
+    context.decision = DecisionService(manager)
+    group = GroupChatContext(MagicMock(), context)
+    event = make_event()
+    event.get_message_type.return_value = MessageType.GROUP_MESSAGE
+    event.is_at_or_wake_command = False
+    event.message_str = "When is the eclipse?"
+
+    assert await group.need_active_reply(event)
+    assert provider.ask.await_args is not None
+    questions, state = provider.ask.await_args.args
+    assert questions["answer"].instructions == active["decision_question"]
+    assert state == event.message_str
+    active["decision_threshold"] = 0.9
+    assert not await group.need_active_reply(event)
+
+    provider.ask.reset_mock()
+    active["possibility_reply"] = 0.0
+    assert not await group.need_active_reply(event)
+    active["possibility_reply"] = 1.0
+    event.is_at_or_wake_command = True
+    assert not await group.need_active_reply(event)
+    event.is_at_or_wake_command = False
+    active["whitelist"] = ["another-group"]
+    assert not await group.need_active_reply(event)
+    active["whitelist"] = [event.unified_msg_origin]
+    active["method"] = "possibility_reply"
+    assert await group.need_active_reply(event)
+    provider.ask.assert_not_awaited()
+
+    active["method"] = "decision_reply"
+    provider.ask.side_effect = TimeoutError
+    assert not await group.need_active_reply(event)
+    active["decision_fallback"] = True
+    assert await group.need_active_reply(event)
 
 
 @pytest.mark.asyncio

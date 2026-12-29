@@ -1305,6 +1305,16 @@
           "method": {
             "description": "Active Reply Method"
           },
+          "decision_question": {
+            "description": "Decision Question",
+            "hint": "The default decision provider receives sampled group message text. Ask a yes/no question, e.g. “Is this about astronomy?”"
+          },
+          "decision_threshold": {
+            "description": "Minimum Yes Probability"
+          },
+          "decision_fallback": {
+            "description": "Allow Replies if the Decision Fails"
+          },
           "possibility_reply": {
             "description": "Reply Probability",
             "hint": "Value between 0.0-1.0"

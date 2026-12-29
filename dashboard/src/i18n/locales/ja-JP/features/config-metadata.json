@@ -1410,6 +1410,16 @@
           "method": {
             "description": "プロアクティブ返信の方式"
           },
+          "decision_question": {
+            "description": "返信を判断する質問",
+            "hint": "抽出されたグループメッセージの本文が既定の判定プロバイダーに送られます。「天文学に関する話ですか？」など、はい・いいえで答える質問を入力してください。"
+          },
+          "decision_threshold": {
+            "description": "「はい」の確率の下限"
+          },
+          "decision_fallback": {
+            "description": "判定に失敗した場合に返信を許可"
+          },
           "possibility_reply": {
             "description": "返信確率",
             "hint": "0.0～1.0 の値"

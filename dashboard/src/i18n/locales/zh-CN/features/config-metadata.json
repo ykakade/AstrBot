@@ -1329,6 +1329,16 @@
           "method": {
             "description": "主动回复方法"
           },
+          "decision_question": {
+            "description": "接话判断问题",
+            "hint": "默认决策提供商会收到抽样后的群消息文本。请填写是非问题，例如“这条消息与天文学有关吗？”"
+          },
+          "decision_threshold": {
+            "description": "接话判断阈值"
+          },
+          "decision_fallback": {
+            "description": "判断失败时允许回复"
+          },
           "possibility_reply": {
             "description": "回复概率",
             "hint": "0.0-1.0 之间的数值"

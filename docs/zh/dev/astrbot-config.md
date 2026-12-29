@@ -197,6 +197,9 @@ AstrBot 默认配置如下：
             "enable": false,
             "method": "possibility_reply",
             "possibility_reply": 0.1,
+            "decision_question": "Would a reply from the assistant be helpful in this group chat?",
+            "decision_threshold": 0.5,
+            "decision_fallback": false,
             "whitelist": []
         }
     },
@@ -663,8 +666,11 @@ TTS 触发概率。默认为 `1.0`（始终触发），可设为 `0.0` 到 `1.0`
 #### `provider_ltm_settings.active_reply`
 
 - `enable`: 是否启用主动回复。默认为 `false`。
-- `method`: 主动回复的方法。可选值为 `possibility_reply`。
-- `possibility_reply`: 主动回复的概率。默认为 `0.1`。仅在 `method` 为 `possibility_reply` 时适用。
+- `method`：默认使用 `possibility_reply` 随机回复。选择 `decision_reply` 后，还会将抽样选中的群消息文本发送给默认决策提供商判断是否接话。此模式跳过无文本消息。@ 机器人和唤醒指令仍走正常回复流程。
+- `possibility_reply`：两种方法共用的抽样概率，默认为 `0.1`。设为 `1` 可判断每条符合条件的消息。
+- `decision_question`：交给决策提供商的是非问题，例如“这条消息与天文学有关吗？”
+- `decision_threshold`：判定为“是”所需的最低概率，默认为 `0.5`。
+- `decision_fallback`：决策提供商不可用、出错或超时时是否允许回复抽样选中的消息，默认为 `false`。
 - `whitelist`: 主动回复的 ID 白名单。仅在此列表中的 ID 才会触发主动回复。为空时表示不启用白名单过滤。可以使用 `/sid` 指令获取在某个平台上的会话 ID。
 
 ### `content_safety`

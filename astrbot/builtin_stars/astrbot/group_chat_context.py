@@ -59,12 +59,6 @@ class GroupChatContext:
         image_caption = group_context_cfg["image_caption"] and bool(
             image_caption_provider_id
         )
-        active_reply = group_context_cfg["active_reply"]
-        enable_active_reply = active_reply.get("enable", False)
-        ar_method = active_reply["method"]
-        ar_possibility = active_reply["possibility_reply"]
-        ar_prompt = active_reply.get("prompt", "")
-        ar_whitelist = active_reply.get("whitelist", [])
         return {
             "group_message_max_cnt": _positive_int(
                 group_context_cfg.get(
@@ -76,11 +70,7 @@ class GroupChatContext:
             "image_caption": image_caption,
             "image_caption_prompt": image_caption_prompt,
             "image_caption_provider_id": image_caption_provider_id,
-            "enable_active_reply": enable_active_reply,
-            "ar_method": ar_method,
-            "ar_possibility": ar_possibility,
-            "ar_prompt": ar_prompt,
-            "ar_whitelist": ar_whitelist,
+            "active_reply": group_context_cfg["active_reply"],
         }
 
     async def get_image_caption(
@@ -108,24 +98,41 @@ class GroupChatContext:
         return response.completion_text
 
     async def need_active_reply(self, event: AstrMessageEvent) -> bool:
-        cfg = self.cfg(event)
-        if not cfg["enable_active_reply"]:
+        active = self.cfg(event)["active_reply"]
+        if not active.get("enable"):
             return False
         if event.get_message_type() != MessageType.GROUP_MESSAGE:
             return False
         if event.is_at_or_wake_command:
             return False
-        if cfg["ar_whitelist"] and (
-            event.unified_msg_origin not in cfg["ar_whitelist"]
-            and (
-                event.get_group_id() and event.get_group_id() not in cfg["ar_whitelist"]
-            )
+        whitelist = active.get("whitelist", [])
+        if (
+            whitelist
+            and event.unified_msg_origin not in whitelist
+            and (event.get_group_id() and event.get_group_id() not in whitelist)
         ):
             return False
-        match cfg["ar_method"]:
-            case "possibility_reply":
-                return random.random() < cfg["ar_possibility"]
-        return False
+
+        # Sample first so skipped messages never leave the chat for classification.
+        if random.random() >= active["possibility_reply"]:
+            return False
+        if active["method"] == "possibility_reply":
+            return True
+        if active["method"] != "decision_reply" or not event.message_str.strip():
+            return False
+
+        fallback = active.get("decision_fallback", False)
+        try:
+            return await self.context.decision.yes_no(
+                active["decision_question"],
+                state=event.message_str,
+                threshold=active.get("decision_threshold", 0.5),
+                default=fallback,
+            )
+        except Exception as exc:
+            # A plugin provider may raise outside the DecisionError contract.
+            logger.warning(f"Active reply decision failed, using {fallback}: {exc}")
+            return fallback
 
     async def remove_session(self, event: AstrMessageEvent) -> int:
         return self.clear_session(event.unified_msg_origin)
